@@ -47,6 +47,9 @@ val DefaultThemeColor = Color(0xFFED5564)
 // A soft pastel blush pink rather than the vivid Rose/Crimson already in the palette list.
 val SecretPinkThemeColor = Color(0xFFF7A8C4)
 
+/** Zero-saturation seed: the neutral palette style turns it into greys, used for pure black. */
+private val MonochromeSeed = Color(0xFF8A8A8A)
+
 @Composable
 fun WavlinTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
@@ -57,8 +60,11 @@ fun WavlinTheme(
     content: @Composable () -> Unit,
 ) {
     val context = LocalContext.current
+    // Pure black is black and white: neither the artwork colour nor the wallpaper colours tint it.
+    val monochrome = darkTheme && pureBlack
+    val seed = if (monochrome) MonochromeSeed else themeColor
     // Determine if system dynamic colors should be used (Android S+ and default theme color)
-    val useSystemDynamicColor = (themeColor == DefaultThemeColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S)
+    val useSystemDynamicColor = !monochrome && (themeColor == DefaultThemeColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S)
 
     // Select the appropriate color scheme generation method
     val baseColorScheme = if (useSystemDynamicColor) {
@@ -67,10 +73,10 @@ fun WavlinTheme(
     } else {
         // Use materialKolor only when a specific seed color is provided
         // A grey cover gives a grey seed; TonalSpot would tint it, so low-saturation seeds use the neutral style.
-        val seedHsv = FloatArray(3).also { android.graphics.Color.colorToHSV(themeColor.toArgb(), it) }
+        val seedHsv = FloatArray(3).also { android.graphics.Color.colorToHSV(seed.toArgb(), it) }
         val seedStyle = if (seedHsv[1] < 0.18f) PaletteStyle.Neutral else PaletteStyle.TonalSpot
         rememberDynamicColorScheme(
-            seedColor = themeColor, // themeColor is guaranteed non-default here
+            seedColor = seed, // seed is guaranteed non-default here
             isDark = darkTheme,
             specVersion = ColorSpec.SpecVersion.SPEC_2025,
             style = seedStyle
