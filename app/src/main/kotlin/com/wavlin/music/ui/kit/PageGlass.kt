@@ -5,6 +5,10 @@
 
 package com.wavlin.music.ui.kit
 
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.material3.Surface
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.material3.MaterialTheme
@@ -68,4 +72,21 @@ fun Modifier.wavlinPanel(
     }
     val rim = Brush.verticalGradient(listOf(onSurface.copy(alpha = 0.2f), onSurface.copy(alpha = 0.04f)))
     return this.clip(shape).background(fill).border(0.75.dp, rim, shape)
+}
+
+/** A [Surface] for cards: in the Wavlin layout it becomes a [wavlinPanel] (glass or lit rim), elsewhere it is the plain Surface. */
+@Composable
+fun WavlinSurface(
+    shape: Shape,
+    color: Color,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit,
+) {
+    if (LocalWavlinLayout.current) {
+        Box(modifier.wavlinPanel(shape, color.copy(alpha = 0.62f))) {
+            CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) { content() }
+        }
+    } else {
+        Surface(modifier = modifier, shape = shape, color = color, content = content)
+    }
 }

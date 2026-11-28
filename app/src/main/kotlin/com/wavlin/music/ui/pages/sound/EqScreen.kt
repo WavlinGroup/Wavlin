@@ -1,5 +1,6 @@
 package com.wavlin.music.ui.pages.sound
 
+import com.wavlin.music.ui.kit.WavlinSurface
 import android.annotation.SuppressLint
 import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -433,7 +434,7 @@ private fun EqPowerCard(
     statusText: String,
     onEnabledChange: (Boolean) -> Unit,
 ) {
-    Surface(
+    WavlinSurface(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 4.dp),
@@ -519,7 +520,7 @@ private fun CustomEqualizerPanel(
         Spacer(Modifier.height(12.dp))
 
         // Band sliders
-        Surface(
+        WavlinSurface(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp),
@@ -556,7 +557,7 @@ private fun CustomEqualizerPanel(
         val preampDb = remember(state.gains, state.autoPreamp, state.manualPreampDb) {
             effectivePreampDb(state.gains, state.autoPreamp, state.manualPreampDb)
         }
-        Surface(
+        WavlinSurface(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp),

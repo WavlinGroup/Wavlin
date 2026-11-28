@@ -5,6 +5,7 @@
 
 package com.wavlin.music.ui.pages.spotify
 
+import com.wavlin.music.ui.kit.wavlinPanel
 import android.content.Context
 import android.widget.Toast
 import androidx.compose.foundation.background
@@ -120,8 +121,7 @@ fun SpotifyConnectCard(
             modifier
                 .fillMaxWidth()
                 .padding(16.dp)
-                .clip(RoundedCornerShape(24.dp))
-                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f))
+                .wavlinPanel(RoundedCornerShape(24.dp), MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f))
                 .padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
