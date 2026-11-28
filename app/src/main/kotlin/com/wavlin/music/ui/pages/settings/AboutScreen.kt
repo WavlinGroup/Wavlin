@@ -5,6 +5,7 @@
 
 package com.wavlin.music.ui.pages.settings
 
+import com.wavlin.music.ui.kit.wavlinPanel
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -271,12 +272,13 @@ private fun LinkTile(
     description: String? = null,
     onClick: () -> Unit,
 ) {
+    val wavlinLinks = com.wavlin.music.ui.style.LocalWavlinLayout.current
     Surface(
         onClick = onClick,
-        modifier = modifier,
+        modifier = modifier.wavlinPanel(RoundedCornerShape(26.dp), MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.62f)),
         shape = RoundedCornerShape(26.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        tonalElevation = 1.dp,
+        color = if (wavlinLinks) Color.Transparent else MaterialTheme.colorScheme.surfaceContainerLow,
+        tonalElevation = if (wavlinLinks) 0.dp else 1.dp,
     ) {
         Column(modifier = Modifier.padding(18.dp)) {
             Box(
@@ -342,7 +344,13 @@ fun AboutScreen(
         Staggered(0) {
             ElevatedCard(
                 shape = RoundedCornerShape(36.dp),
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().wavlinPanel(RoundedCornerShape(36.dp), cs.surfaceContainerLow.copy(alpha = 0.62f)),
+                colors = CardDefaults.elevatedCardColors(
+                    containerColor = if (com.wavlin.music.ui.style.LocalWavlinLayout.current) Color.Transparent else cs.surfaceContainerLow,
+                ),
+                elevation = CardDefaults.elevatedCardElevation(
+                    defaultElevation = if (com.wavlin.music.ui.style.LocalWavlinLayout.current) 0.dp else 1.dp,
+                ),
             ) {
                 Box(
                     modifier = Modifier
@@ -407,7 +415,13 @@ fun AboutScreen(
         Staggered(1) {
             ElevatedCard(
                 shape = RoundedCornerShape(36.dp),
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().wavlinPanel(RoundedCornerShape(36.dp), cs.surfaceContainerLow.copy(alpha = 0.62f)),
+                colors = CardDefaults.elevatedCardColors(
+                    containerColor = if (com.wavlin.music.ui.style.LocalWavlinLayout.current) Color.Transparent else cs.surfaceContainerLow,
+                ),
+                elevation = CardDefaults.elevatedCardElevation(
+                    defaultElevation = if (com.wavlin.music.ui.style.LocalWavlinLayout.current) 0.dp else 1.dp,
+                ),
             ) {
                 Box(modifier = Modifier.fillMaxWidth()) {
                     Box(
@@ -543,7 +557,9 @@ fun AboutScreen(
     // The bar follows the theme animation instead of animating its own container color (see ThemeScreen).
     val pinkBar = LocalPinkLilyTheme.current
     TopAppBar(
-        modifier = Modifier.background(if (pinkBar) Color.Transparent else MaterialTheme.colorScheme.surface),
+        modifier = Modifier.background(
+            if (pinkBar || com.wavlin.music.ui.kit.LocalAmbientBackdrop.current) Color.Transparent else MaterialTheme.colorScheme.surface,
+        ),
         colors = androidx.compose.material3.TopAppBarDefaults.topAppBarColors(
             containerColor = Color.Transparent,
             scrolledContainerColor = Color.Transparent,

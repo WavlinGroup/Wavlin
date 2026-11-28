@@ -259,8 +259,7 @@ private fun StageCard(
                     modifier =
                         Modifier
                             .size(56.dp)
-                            .appleGlass(CircleShape, tintAlpha = 0.1f, backdrop = coverBackdrop)
-                            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.26f), CircleShape),
+                            .appleGlass(CircleShape, tintAlpha = 0.1f, backdrop = coverBackdrop, saturation = 1.2f),
                 ) {
                     Icon(
                         painter = painterResource(playIcon),
@@ -381,8 +380,8 @@ private fun HomeAction(
     Surface(
         onClick = onClick,
         shape = CircleShape,
-        color = if (glass) container.copy(alpha = if (container == MaterialTheme.colorScheme.primary) 0.72f else 0.18f) else container,
-        contentColor = content,
+        color = if (glass) Color.Transparent else container,
+        contentColor = if (glass) MaterialTheme.colorScheme.onSurface else content,
         modifier = modifier.height(52.dp).then(if (glass) Modifier.pageGlass(CircleShape, 0.1f) else Modifier),
     ) {
         Row(

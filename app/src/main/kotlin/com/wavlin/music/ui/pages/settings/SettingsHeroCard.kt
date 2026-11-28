@@ -5,6 +5,7 @@
 
 package com.wavlin.music.ui.pages.settings
 
+import com.wavlin.music.ui.kit.wavlinPanel
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -52,17 +53,18 @@ fun SettingsHeroCard(
         modifier = modifier
             .fillMaxWidth()
             .padding(vertical = 4.dp)
-            .clip(shape)
             .then(
                 if (wavlin) {
-                    Modifier.background(colors.surfaceContainerLow)
+                    Modifier.wavlinPanel(shape, colors.surfaceContainerLow.copy(alpha = 0.62f))
                 } else {
-                    Modifier.background(Brush.linearGradient(listOf(colors.primaryContainer, colors.tertiaryContainer)))
+                    Modifier
+                        .clip(shape)
+                        .background(Brush.linearGradient(listOf(colors.primaryContainer, colors.tertiaryContainer)))
                 },
             )
             .then(
                 if (wavlin) {
-                    Modifier.border(BorderStroke(1.dp, colors.outlineVariant.copy(alpha = 0.5f)), shape)
+                    Modifier
                 } else if (appleMusic) {
                     Modifier.border(BorderStroke(0.5.dp, colors.outlineVariant), shape)
                 } else {
