@@ -5,6 +5,16 @@
 
 package com.wavlin.music.ui.kit
 
+import androidx.lifecycle.compose.currentStateAsState
+import androidx.lifecycle.Lifecycle
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.LaunchedEffect
+import android.provider.Settings
+import android.os.PowerManager
+import android.content.Context
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -60,15 +70,28 @@ fun AmbientBackdrop(
     val third by animateColorAsState(thirdTarget, tween(900), label = "ambientThird")
     val glow by animateColorAsState(scheme.primary, tween(900), label = "ambientGlow")
     val strength = (if (scheme.background.luminance() < 0.5f) 1f else 0.7f) * (if (animated) 1f else 0.55f) * dim
-    val phase by if (animated) {
-        rememberInfiniteTransition(label = "ambientDrift").animateFloat(
-            initialValue = 0f,
-            targetValue = 1f,
-            animationSpec = infiniteRepeatable(tween(DriftMillis, easing = LinearEasing), RepeatMode.Restart),
-            label = "ambientPhase",
-        )
-    } else {
-        remember { mutableStateOf(0.3f) }
+    // The drift runs on a hand-written clock instead of an infinite transition, so it can stop completely: nothing is
+    // scheduled while the app is not on screen, in battery saver, or when system animations are off, and it resumes from
+    // the same point. It also updates at about 30 frames a second, which a 38 second loop cannot show the difference of.
+    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    val lifecycleState by lifecycleOwner.lifecycle.currentStateAsState()
+    val context = LocalContext.current
+    var phase by remember { mutableFloatStateOf(0.3f) }
+    val running = animated && lifecycleState.isAtLeast(Lifecycle.State.STARTED)
+    LaunchedEffect(running) {
+        if (!running) return@LaunchedEffect
+        val powerSave = (context.getSystemService(Context.POWER_SERVICE) as? PowerManager)?.isPowerSaveMode == true
+        val animationsOff = Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
+        if (powerSave || animationsOff) return@LaunchedEffect
+        var last = withFrameNanos { it }
+        while (true) {
+            val now = withFrameNanos { it }
+            val elapsed = now - last
+            if (elapsed >= FrameStepNanos) {
+                phase = (phase + elapsed / (DriftMillis * 1_000_000f)) % 1f
+                last = now
+            }
+        }
     }
 
     Box(
