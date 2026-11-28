@@ -5,6 +5,7 @@
 
 package com.wavlin.music.ui.nowplaying
 
+import com.wavlin.music.ui.kit.appleGlass
 import com.wavlin.music.ui.kit.LocalInterfaceAppleMusic
 import com.wavlin.music.ui.kit.SleepTimerOverlay
 import androidx.compose.runtime.CompositionLocalProvider
@@ -1361,11 +1362,10 @@ fun BottomSheetPlayer(
                                     .let { if (appleMusicPlayer) it else it.horizontalScroll(rememberScrollState()) }
                                     .padding(horizontal = PlayerHorizontalPadding)
                                     .let {
-                                        // Apple Music: the actions share one translucent capsule instead of six loose discs.
+                                        // Apple Music: the actions share one liquid glass capsule instead of six loose discs.
                                         if (appleMusicPlayer) {
                                             it
-                                                .clip(CircleShape)
-                                                .background(TextBackgroundColor.copy(alpha = 0.10f))
+                                                .appleGlass(CircleShape, tintAlpha = 0.12f)
                                                 .padding(horizontal = 6.dp, vertical = 5.dp)
                                         } else {
                                             it
@@ -1877,6 +1877,8 @@ fun BottomSheetPlayer(
                                     Modifier
                                         .height(if (appleMusicPlayer || wavlinPlayer) 80.dp else 68.dp)
                                         .weight(if (appleMusicPlayer) 1f else playPauseWeight)
+                                        // Apple Music: the play button is a liquid glass capsule over the artwork.
+                                        .then(if (appleMusicPlayer) Modifier.appleGlass(RoundedCornerShape(50), tintAlpha = 0.14f) else Modifier)
                                         .focusRequester(focusRequester),
                             ) {
                                 Row(
