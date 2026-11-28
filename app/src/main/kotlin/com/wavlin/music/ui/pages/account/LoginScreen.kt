@@ -5,6 +5,9 @@
 
 package com.wavlin.music.ui.pages.account
 
+import com.wavlin.music.ui.kit.wavlinPanel
+import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.shape.RoundedCornerShape
 import com.wavlin.music.ui.kit.pinkTopBarColors
 import android.annotation.SuppressLint
 import android.webkit.CookieManager
@@ -280,15 +283,24 @@ fun LoginScreen(navController: NavController) {
             },
         )
 
+        val wavlinHint = com.wavlin.music.ui.style.LocalWavlinLayout.current
         Surface(
-            color = MaterialTheme.colorScheme.surfaceContainerHighest,
-            shape = MaterialTheme.shapes.medium,
+            color = if (wavlinHint) Color.Transparent else MaterialTheme.colorScheme.surfaceContainerHighest,
+            shape = if (wavlinHint) RoundedCornerShape(50) else MaterialTheme.shapes.medium,
             modifier =
                 Modifier
                     .align(Alignment.BottomCenter)
                     .windowInsetsPadding(LocalPlayerAwareWindowInsets.current.only(WindowInsetsSides.Bottom))
                     .fillMaxWidth()
                     .padding(horizontal = 12.dp, vertical = 8.dp)
+                    // The page behind is a WebView that cannot be sampled, so this stays a tonal pill with a lit rim.
+                    .then(
+                        if (wavlinHint) {
+                            Modifier.wavlinPanel(RoundedCornerShape(50), MaterialTheme.colorScheme.surfaceContainerHighest, flat = true)
+                        } else {
+                            Modifier
+                        },
+                    )
                     .clickable { showManualSheet = true },
         ) {
             Row(

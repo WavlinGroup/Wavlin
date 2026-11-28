@@ -1,5 +1,11 @@
 package com.wavlin.music.ui.pages.podcast
 
+import com.wavlin.music.ui.kit.wavlinPanel
+import androidx.compose.ui.draw.shadow
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
 import com.wavlin.music.ui.kit.pinkTopBarColors
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -316,6 +322,21 @@ private fun PodcastHeader(
             .padding(horizontal = 16.dp, vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
+        val wavlinLayout = com.wavlin.music.ui.style.LocalWavlinLayout.current
+        if (wavlinLayout) {
+            val coverShape = RoundedCornerShape(28.dp)
+            AsyncImage(
+                model = ImageRequest.Builder(context)
+                    .data(podcast.thumbnail?.resize(1080, 1080))
+                    .build(),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .size(216.dp)
+                    .shadow(20.dp, coverShape, spotColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.3f))
+                    .clip(coverShape)
+            )
+        } else {
         AsyncImage(
             model = ImageRequest.Builder(context)
                 .data(podcast.thumbnail?.resize(1080, 1080))
@@ -326,6 +347,8 @@ private fun PodcastHeader(
                 .size(200.dp)
                 .clip(RoundedCornerShape(8.dp))
         )
+
+        }
 
         Spacer(modifier = Modifier.height(16.dp))
 
@@ -357,6 +380,13 @@ private fun PodcastHeader(
 
         Spacer(modifier = Modifier.height(16.dp))
 
+        if (wavlinLayout) {
+            PodcastActionPill(
+                inLibrary = inLibrary,
+                onLibraryClick = onLibraryClick,
+                onViewChannelClick = onViewChannelClick,
+            )
+        } else {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -400,6 +430,75 @@ private fun PodcastHeader(
             }
         }
 
+        }
+
         Spacer(modifier = Modifier.height(16.dp))
+    }
+}
+
+/** Library and channel actions as one pill split by a hairline, glass in Apple Music style, tonal with a lit rim otherwise. */
+@Composable
+private fun PodcastActionPill(
+    inLibrary: Boolean,
+    onLibraryClick: () -> Unit,
+    onViewChannelClick: () -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val shape = RoundedCornerShape(50)
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(52.dp)
+            .wavlinPanel(shape, scheme.surfaceContainerHigh.copy(alpha = 0.62f)),
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center,
+            modifier = Modifier.weight(1f).fillMaxHeight().clickable(onClick = onLibraryClick),
+        ) {
+            Icon(
+                painter = painterResource(if (inLibrary) R.drawable.library_add_check else R.drawable.library_add),
+                contentDescription = null,
+                tint = if (inLibrary) scheme.primary else scheme.onSurface,
+                modifier = Modifier.size(20.dp),
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                text = stringResource(if (inLibrary) R.string.remove_from_library else R.string.add_to_library),
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.SemiBold,
+                color = if (inLibrary) scheme.primary else scheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Box(
+            Modifier
+                .width(0.75.dp)
+                .height(24.dp)
+                .background(scheme.onSurface.copy(alpha = 0.14f)),
+        )
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center,
+            modifier = Modifier.weight(1f).fillMaxHeight().clickable(onClick = onViewChannelClick),
+        ) {
+            Icon(
+                painter = painterResource(R.drawable.person),
+                contentDescription = null,
+                tint = scheme.onSurface,
+                modifier = Modifier.size(20.dp),
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                text = stringResource(R.string.view_channel),
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.SemiBold,
+                color = scheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
     }
 }
