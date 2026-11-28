@@ -46,6 +46,7 @@ import kotlin.math.sin
 val LocalAmbientBackdrop = staticCompositionLocalOf { false }
 
 private const val DriftMillis = 24_000
+private const val FrameStepNanos = 33_000_000L
 
 /**
  * Slowly drifting colour light behind the pages, built from the current colour scheme. With the dynamic theme on, that
