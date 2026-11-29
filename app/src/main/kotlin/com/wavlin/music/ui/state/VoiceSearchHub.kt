@@ -5,6 +5,7 @@
 
 package com.wavlin.music.ui.state
 
+import com.wavlin.innertube.models.SongItem
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -20,6 +21,11 @@ import kotlinx.coroutines.flow.asStateFlow
 object VoiceSearchHub {
     internal val mutableState = MutableStateFlow<VoiceSearchState>(VoiceSearchState.Idle)
     val state: StateFlow<VoiceSearchState> = mutableState.asStateFlow()
+
+    internal val mutableHandoff = MutableStateFlow<SongItem?>(null)
+
+    /** The song that voice search just started. The island shrinks into a small pill for it, then lets go. */
+    val handoffSong: StateFlow<SongItem?> = mutableHandoff.asStateFlow()
 
     internal val mutableIslandReady = MutableStateFlow(false)
 

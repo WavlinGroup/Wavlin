@@ -176,7 +176,9 @@ class DynamicIslandOverlay(
                     service.dataStore.data.map { it[DynamicIslandKey] ?: false }.distinctUntilChanged(),
                     landscapeFlow(),
                     IslandAccessibilityService.instance,
-                    VoiceSearchHub.state.map { it !is VoiceSearchState.Idle }.distinctUntilChanged(),
+                    combine(VoiceSearchHub.state, VoiceSearchHub.handoffSong) { state, handoff ->
+                        state !is VoiceSearchState.Idle || handoff != null
+                    }.distinctUntilChanged(),
                 ) { enabled, landscape, accessibility, active ->
                     val ready = enabled && !landscape && (accessibility != null || Settings.canDrawOverlays(service))
                     VoiceTarget(ready = ready, show = ready && active, accessibility = accessibility)

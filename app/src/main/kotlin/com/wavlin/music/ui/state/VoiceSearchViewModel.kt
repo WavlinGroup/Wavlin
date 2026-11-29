@@ -86,6 +86,7 @@ constructor(
     /** The microphone permission must already be granted. Call on the main thread. */
     fun start() {
         dismiss()
+        VoiceSearchHub.mutableHandoff.value = null
         retriedSilence = false
         beginListening()
     }
@@ -216,6 +217,7 @@ constructor(
                 mutableState.value = VoiceSearchState.Speaking(song)
                 speaker.speak(playingText(song)) {
                     if ((mutableState.value as? VoiceSearchState.Speaking)?.song == song) {
+                        VoiceSearchHub.mutableHandoff.value = song
                         mutableState.value = VoiceSearchState.Found(song)
                     }
                 }

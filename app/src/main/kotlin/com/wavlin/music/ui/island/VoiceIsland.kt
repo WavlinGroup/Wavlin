@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -74,6 +75,9 @@ private val WideWidth = 288.dp
 private val VoiceCorner = 30.dp
 private const val FailedShownMs = 4_500L
 
+/** How long the small song pill stays after voice search hands the song over. */
+private const val HandoffShownMs = 2_500L
+
 private enum class VoiceKind { Listening, Searching, Song, Failed }
 
 private fun VoiceSearchState.kind(): VoiceKind =
@@ -92,7 +96,18 @@ private fun VoiceSearchState.kind(): VoiceKind =
 internal fun VoiceIsland(layout: IslandLayout) {
     val state by VoiceSearchHub.state.collectAsStateWithLifecycle()
     val current = state
-    if (current is VoiceSearchState.Idle) return
+    val handoff by VoiceSearchHub.handoffSong.collectAsStateWithLifecycle()
+    val handoffSong = handoff
+    if (current is VoiceSearchState.Idle && handoffSong == null) return
+    // Once the song is handed over the pill shrinks to the small camera pill, with the cover and level bars.
+    val compact = current is VoiceSearchState.Idle && handoffSong != null
+
+    LaunchedEffect(compact) {
+        if (compact) {
+            delay(HandoffShownMs)
+            VoiceSearchHub.mutableHandoff.value = null
+        }
+    }
 
     LaunchedEffect(current) {
         if (current is VoiceSearchState.Failed) {
@@ -103,7 +118,12 @@ internal fun VoiceIsland(layout: IslandLayout) {
 
     val kind = current.kind()
     val maxWidth = layout.expandedWidth
-    val targetWidth: Dp = if (kind == VoiceKind.Listening) minOf(ListeningWidth, maxWidth) else minOf(WideWidth, maxWidth)
+    val targetWidth: Dp =
+        when {
+            compact -> layout.compactWidth
+            kind == VoiceKind.Listening -> minOf(ListeningWidth, maxWidth)
+            else -> minOf(WideWidth, maxWidth)
+        }
 
     // The pill starts as small as the camera pill and grows, like the song island does.
     var appeared by remember { mutableStateOf(false) }
@@ -111,14 +131,16 @@ internal fun VoiceIsland(layout: IslandLayout) {
     val settle = spring<Dp>(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow)
     val width by animateDpAsState(if (appeared) targetWidth else layout.compactWidth, settle, label = "voiceWidth")
     val height by animateDpAsState(
-        if (appeared) layout.compactHeight + VoiceBodyHeight else layout.compactHeight,
+        if (appeared && !compact) layout.compactHeight + VoiceBodyHeight else layout.compactHeight,
         settle,
         label = "voiceHeight",
     )
+    val bottomCorner by animateDpAsState(if (compact) layout.compactHeight / 2 else VoiceCorner, settle, label = "voiceCorner")
     val accent by animateColorAsState(
-        when (kind) {
-            VoiceKind.Listening -> Color(0xFF7FA8FF)
-            VoiceKind.Failed -> Color(0xFFFF7A7A)
+        when {
+            compact -> Color.White
+            kind == VoiceKind.Listening -> Color(0xFF7FA8FF)
+            kind == VoiceKind.Failed -> Color(0xFFFF7A7A)
             else -> Color.White
         },
         tween(400),
@@ -128,8 +150,8 @@ internal fun VoiceIsland(layout: IslandLayout) {
         RoundedCornerShape(
             topStart = layout.compactHeight / 2,
             topEnd = layout.compactHeight / 2,
-            bottomEnd = VoiceCorner,
-            bottomStart = VoiceCorner,
+            bottomEnd = bottomCorner,
+            bottomStart = bottomCorner,
         )
 
     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
@@ -139,7 +161,7 @@ internal fun VoiceIsland(layout: IslandLayout) {
                     .width(width)
                     .height(height)
                     .islandSurface(accent, shape)
-                    .clickable {
+                    .clickable(enabled = !compact) {
                         if (current is VoiceSearchState.Failed && current.reason.canRetry()) {
                             VoiceSearchHub.requestRetry()
                         } else {
@@ -147,34 +169,57 @@ internal fun VoiceIsland(layout: IslandLayout) {
                         }
                     },
         ) {
-            Box(modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(VoiceBodyHeight)) {
-                Crossfade(targetState = kind, animationSpec = tween(220), label = "voiceBody") { shown ->
-                    val latest = current
-                    when (shown) {
-                        VoiceKind.Listening -> {
-                            val listening = latest as? VoiceSearchState.Listening
-                            ListeningBody(transcript = listening?.transcript.orEmpty(), level = listening?.level ?: 0f)
-                        }
-                        VoiceKind.Searching -> SearchingBody(query = (latest as? VoiceSearchState.Searching)?.query.orEmpty())
-                        VoiceKind.Song -> {
-                            val song =
-                                (latest as? VoiceSearchState.Speaking)?.song ?: (latest as? VoiceSearchState.Found)?.song
-                            if (song != null) {
-                                SongBody(
-                                    cover = song.thumbnail,
-                                    title = song.title,
-                                    artists = song.artists.joinToString(", ") { it.name },
-                                )
+            Crossfade(targetState = compact, animationSpec = tween(220), label = "voiceCompact") { small ->
+                if (small) {
+                    if (handoffSong != null) CompactBody(handoffSong.thumbnail)
+                } else {
+                    Box(modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(VoiceBodyHeight)) {
+                        Crossfade(targetState = kind, animationSpec = tween(220), label = "voiceBody") { shown ->
+                            val latest = current
+                            when (shown) {
+                                VoiceKind.Listening -> {
+                                    val listening = latest as? VoiceSearchState.Listening
+                                    if (listening != null) ListeningBody(transcript = listening.transcript, level = listening.level)
+                                }
+                                VoiceKind.Searching -> SearchingBody(query = (latest as? VoiceSearchState.Searching)?.query.orEmpty())
+                                VoiceKind.Song -> {
+                                    val song =
+                                        (latest as? VoiceSearchState.Speaking)?.song ?: (latest as? VoiceSearchState.Found)?.song
+                                    if (song != null) {
+                                        SongBody(
+                                            cover = song.thumbnail,
+                                            title = song.title,
+                                            artists = song.artists.joinToString(", ") { it.name },
+                                        )
+                                    }
+                                }
+                                VoiceKind.Failed -> {
+                                    val failed = latest as? VoiceSearchState.Failed
+                                    if (failed != null) FailedBody(stringResource(failed.reason.messageRes()))
+                                }
                             }
-                        }
-                        VoiceKind.Failed -> {
-                            val failed = latest as? VoiceSearchState.Failed
-                            if (failed != null) FailedBody(stringResource(failed.reason.messageRes()))
                         }
                     }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun CompactBody(cover: String) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+        modifier = Modifier.fillMaxSize().padding(start = 7.dp, end = 10.dp),
+    ) {
+        AsyncImage(
+            model = cover,
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.size(24.dp).clip(CircleShape),
+        )
+        LevelBars(playing = true, color = Color(0xFFFF9F43), modifier = Modifier.size(width = 20.dp, height = 16.dp))
     }
 }
 

@@ -734,7 +734,7 @@ internal fun Modifier.islandSurface(
 
 /** Four bars that move while music plays and rest as dots when paused. */
 @Composable
-private fun LevelBars(
+internal fun LevelBars(
     playing: Boolean,
     color: Color,
     modifier: Modifier = Modifier,
