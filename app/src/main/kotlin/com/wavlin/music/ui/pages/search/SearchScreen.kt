@@ -5,7 +5,18 @@
 
 package com.wavlin.music.ui.pages.search
 
+import android.Manifest
+import android.content.pm.PackageManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
+import androidx.core.content.ContextCompat
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import com.wavlin.music.core.config.AutoRadioQueueKey
+import com.wavlin.music.models.toMediaMetadata
+import com.wavlin.music.ui.state.VoiceSearchFailure
+import com.wavlin.music.ui.state.VoiceSearchState
+import com.wavlin.music.ui.state.VoiceSearchViewModel
 import com.wavlin.music.ui.style.playball
 import com.wavlin.music.ui.style.PinkInk
 import com.wavlin.music.ui.kit.LilyDiscBox
@@ -188,6 +199,37 @@ fun SearchScreen(
         mutableStateOf(TextFieldValue())
     }
     val pauseSearchHistory by rememberPreference(PauseSearchHistoryKey, defaultValue = false)
+
+    val autoRadioQueue by rememberPreference(AutoRadioQueueKey, defaultValue = true)
+    val voiceSearch: VoiceSearchViewModel = hiltViewModel()
+    val voiceState by voiceSearch.state.collectAsStateWithLifecycle()
+    val micPermissionLauncher =
+        rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            if (granted) voiceSearch.start() else voiceSearch.fail(VoiceSearchFailure.Permission)
+        }
+
+    fun startVoiceSearch() {
+        focusManager.clearFocus()
+        keyboardController?.hide()
+        if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+            voiceSearch.start()
+        } else {
+            micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+        }
+    }
+
+    LaunchedEffect(voiceState) {
+        val found = voiceState as? VoiceSearchState.Found ?: return@LaunchedEffect
+        val song = found.song
+        playerConnection?.playQueue(
+            if (autoRadioQueue) {
+                YouTubeQueue.radio(song.toMediaMetadata())
+            } else {
+                ListQueue(title = song.title, items = listOf(song.toMediaItem()))
+            },
+        )
+        voiceSearch.dismiss()
+    }
 
     fun handleSearch(searchQuery: String) {
         if (searchQuery.isEmpty()) {
@@ -552,6 +594,15 @@ fun SearchScreen(
                                     )
                                 }
                             }
+                            IconButton(onClick = ::startVoiceSearch) {
+                                LilyDiscBox(pinkLily) {
+                                    Icon(
+                                        painter = painterResource(R.drawable.graphic_eq),
+                                        contentDescription = stringResource(R.string.voice_search),
+                                        tint = if (pinkLily) PinkInk else MaterialTheme.colorScheme.onSurface,
+                                    )
+                                }
+                            }
                             if (showHistoryButton) {
                                 IconButton(onClick = { navController.navigate("history") }) {
                                     LilyDiscBox(pinkLily) {
@@ -658,6 +709,12 @@ fun SearchScreen(
             )
         }
     }
+
+    VoiceSearchOverlay(
+        state = voiceState,
+        onRetry = ::startVoiceSearch,
+        onDismiss = voiceSearch::dismiss,
+    )
 
     // Handle lifecycle events to manage keyboard visibility
     DisposableEffect(lifecycleOwner, isPlayerExpanded) {

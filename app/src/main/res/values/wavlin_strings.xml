@@ -1285,4 +1285,14 @@
     <string name="dynamic_island_lyrics_loading">Looking for lyrics…</string>
     <string name="dynamic_island_lyrics_none">No synced lyrics for this song</string>
     <string name="island_accessibility_description">Lets Wavlin draw the now-playing island around the front camera. It does not read your screen and listens to no events.</string>
+    <string name="voice_search">Voice search</string>
+    <string name="voice_search_listening">Listening…</string>
+    <string name="voice_search_hint">Say a song name, like: Play Closer by Gehlee</string>
+    <string name="voice_search_searching">Searching…</string>
+    <string name="voice_search_no_speech">Could not hear anything. Try again.</string>
+    <string name="voice_search_no_result">No song found for that.</string>
+    <string name="voice_search_unavailable">Voice search is not available on this device.</string>
+    <string name="voice_search_network">Voice search needs an internet connection.</string>
+    <string name="voice_search_permission">Allow microphone access to use voice search.</string>
+    <string name="voice_search_failed">Voice search failed. Try again.</string>
 </resources>
