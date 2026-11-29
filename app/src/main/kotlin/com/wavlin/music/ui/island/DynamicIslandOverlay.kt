@@ -91,6 +91,7 @@ class DynamicIslandOverlay(
     private var voice: Hosted? = null
     private var voiceWindowManager: WindowManager? = null
     private var voiceAccessibility: IslandAccessibilityService? = null
+    private var voiceLandscape = false
     private var pill: Hosted? = null
     private var card: Hosted? = null
     private var host: WindowManager? = null
@@ -114,6 +115,7 @@ class DynamicIslandOverlay(
         val ready: Boolean,
         val show: Boolean,
         val accessibility: IslandAccessibilityService?,
+        val landscape: Boolean,
     )
 
     private class Placement(
@@ -170,7 +172,8 @@ class DynamicIslandOverlay(
 
     /**
      * Voice search shows in its own window, also while Wavlin is open, because that is where it is used.
-     * It needs the island switch to be on and a way to draw over the screen, and stays out of landscape.
+     * It needs the island switch to be on and a way to draw over the screen. It also shows in landscape, in
+     * games too, because it is the only sign that the microphone is listening.
      */
     private fun startVoice() {
         voiceJob =
@@ -183,22 +186,25 @@ class DynamicIslandOverlay(
                         state !is VoiceSearchState.Idle || handoff != null
                     }.distinctUntilChanged(),
                 ) { enabled, landscape, accessibility, active ->
-                    val ready = enabled && !landscape && (accessibility != null || Settings.canDrawOverlays(service))
-                    VoiceTarget(ready = ready, show = ready && active, accessibility = accessibility)
+                    val ready = enabled && (accessibility != null || Settings.canDrawOverlays(service))
+                    VoiceTarget(ready = ready, show = ready && active, accessibility = accessibility, landscape = landscape)
                 }.distinctUntilChanged()
                     .collect { target ->
                         VoiceSearchHub.mutableIslandReady.value = target.ready
-                        if (target.show) showVoice(target.accessibility) else hideVoice()
+                        if (target.show) showVoice(target.accessibility, target.landscape) else hideVoice()
                     }
             }
     }
 
-    private fun showVoice(accessibility: IslandAccessibilityService?) {
-        if (voice != null && voiceAccessibility === accessibility) return
+    private fun showVoice(
+        accessibility: IslandAccessibilityService?,
+        landscape: Boolean,
+    ) {
+        if (voice != null && voiceAccessibility === accessibility && voiceLandscape == landscape) return
         hideVoice()
         val context: Context = accessibility ?: service
         val windowManager = context.getSystemService(Context.WINDOW_SERVICE) as WindowManager
-        val voicePlacement = buildPlacement(windowManager, accessibility != null, landscape = false)
+        val voicePlacement = buildPlacement(windowManager, accessibility != null, landscape)
         val layout = voicePlacement.layout
         val owner = OverlayOwner()
         val view =
@@ -215,6 +221,7 @@ class DynamicIslandOverlay(
                 voice = Hosted(view, owner)
                 voiceWindowManager = windowManager
                 voiceAccessibility = accessibility
+                voiceLandscape = landscape
             }
     }
 
