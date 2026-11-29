@@ -26,6 +26,7 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -64,6 +65,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -208,6 +210,7 @@ fun Queue(
     showInlineLyrics: Boolean,
     playerBackground: PlayerBackgroundStyle = PlayerBackgroundStyle.DEFAULT,
     onToggleLyrics: () -> Unit = {},
+    inline: Boolean = false,
 ) {
     val navController = LocalNavController.current
     val context = LocalContext.current
@@ -297,138 +300,7 @@ fun Queue(
         }
     }
 
-    BottomSheet(
-        state = state,
-        modifier = modifier,
-        background = {
-            Box(Modifier.fillMaxSize().background(Color.Unspecified))
-        },
-        collapsedContent = {
-            if (useNewPlayerDesign) {
-                // New design: the button row now lives above the slider in Player.kt
-                Spacer(Modifier.fillMaxWidth())
-            } else {
-                // Old design
-                Row(
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 30.dp, vertical = 12.dp)
-                            .windowInsetsPadding(
-                                WindowInsets.systemBars
-                                    .only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal),
-                            ),
-                ) {
-                    TextButton(
-                        onClick = { state.expandSoft() },
-                        modifier = Modifier.weight(1f),
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.Center,
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            Icon(
-                                painter = painterResource(id = R.drawable.queue_music),
-                                contentDescription = null,
-                                modifier = Modifier.size(20.dp),
-                                tint = TextBackgroundColor,
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = stringResource(id = R.string.queue),
-                                color = TextBackgroundColor,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                textAlign = TextAlign.Center,
-                                modifier = Modifier.basicMarquee(),
-                            )
-                        }
-                    }
-
-                    TextButton(
-                        enabled = !isListenTogetherGuest,
-                        onClick = {
-                            if (!isListenTogetherGuest) {
-                                com.wavlin.music.ui.kit.SleepTimerOverlayRequest.requested = true
-                            }
-                        },
-                        modifier = Modifier.weight(1.2f),
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.Center,
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            Icon(
-                                painter = painterResource(id = R.drawable.bedtime),
-                                contentDescription = null,
-                                modifier = Modifier.size(20.dp),
-                                tint = TextBackgroundColor,
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            AnimatedContent(
-                                label = "sleepTimer",
-                                targetState = sleepTimerEnabled,
-                            ) { enabled ->
-                                if (enabled) {
-                                    Text(
-                                        text = makeTimeString(sleepTimerTimeLeft),
-                                        color = TextBackgroundColor,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                        textAlign = TextAlign.Center,
-                                        modifier = Modifier.basicMarquee(),
-                                    )
-                                } else {
-                                    Text(
-                                        text = stringResource(id = R.string.sleep_timer),
-                                        color = TextBackgroundColor,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                        textAlign = TextAlign.Center,
-                                        modifier = Modifier.basicMarquee(),
-                                    )
-                                }
-                            }
-                        }
-                    }
-
-                    TextButton(
-                        onClick = {
-                            onToggleLyrics()
-                        },
-                        modifier = Modifier.weight(1f),
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.Center,
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            Icon(
-                                painter = painterResource(id = R.drawable.lyrics),
-                                contentDescription = null,
-                                modifier = Modifier.size(20.dp),
-                                tint = TextBackgroundColor,
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = stringResource(R.string.lyrics),
-                                color = TextBackgroundColor,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                textAlign = TextAlign.Center,
-                                modifier = Modifier.basicMarquee(),
-                            )
-                        }
-                    }
-                }
-            }
-
-        },
-    ) {
+    val queueContent: @Composable BoxScope.() -> Unit = {
         val queueTitle by playerConnection.queueTitle.collectAsStateWithLifecycle()
         val queueWindows by playerConnection.queueWindows.collectAsStateWithLifecycle()
         val automix by playerConnection.service.automixItems.collectAsStateWithLifecycle()
@@ -452,6 +324,8 @@ fun Queue(
         val headerHeight =
             if (headerHeightPx > 0) {
                 with(density) { headerHeightPx.toDp() }
+            } else if (inline) {
+                QueueHeaderHeight
             } else {
                 WindowInsets.systemBars.asPaddingValues().calculateTopPadding() + QueueHeaderEstimate
             }
@@ -459,8 +333,9 @@ fun Queue(
 
         var entranceTrigger by remember { mutableIntStateOf(0) }
         var entranceActive by remember { mutableStateOf(false) }
-        LaunchedEffect(state.isCollapsed) {
-            if (!state.isCollapsed) {
+        val shown = inline || !state.isCollapsed
+        LaunchedEffect(shown) {
+            if (shown) {
                 entranceTrigger++
                 entranceActive = true
                 delay(QueueEntranceWindowMs)
@@ -538,7 +413,7 @@ fun Queue(
         var initialScrollDone by remember { mutableStateOf(false) }
         LaunchedEffect(mutableQueueWindows, currentWindowIndex) {
             if (currentWindowIndex != -1) {
-                if (initialScrollDone && !state.isCollapsed) {
+                if (initialScrollDone && shown) {
                     lazyListState.animateScrollToItem(currentWindowIndex)
                 } else {
                     lazyListState.scrollToItem(currentWindowIndex)
@@ -553,7 +428,10 @@ fun Queue(
                     .fillMaxSize()
                     .hazeSource(queueHaze)
                     .then(
-                        if (apple && !pureBlack) {
+                        if (inline) {
+                            // The player background shows through; the list starts under the header.
+                            Modifier.padding(top = headerHeight)
+                        } else if (apple && !pureBlack) {
                             Modifier.background(
                                 Brush.verticalGradient(
                                     0f to lerp(background, accent, 0.55f),
@@ -570,13 +448,13 @@ fun Queue(
                 state = lazyListState,
                 contentPadding =
                     PaddingValues(
-                        top = headerHeight + 4.dp,
-                        bottom = bottomInset + QueueFooterHeight + QueueFloatingGap + 16.dp,
+                        top = if (inline) 4.dp else headerHeight + 4.dp,
+                        bottom = if (inline) 8.dp else bottomInset + QueueFooterHeight + QueueFloatingGap + 16.dp,
                     ),
                 modifier =
                     Modifier
-                        .nestedScroll(state.preUpPostDownNestedScrollConnection)
-                        .then(if (apple) Modifier.background(Color.Black.copy(alpha = 0.12f)) else Modifier),
+                        .then(if (inline) Modifier else Modifier.nestedScroll(state.preUpPostDownNestedScrollConnection))
+                        .then(if (apple && !inline) Modifier.background(Color.Black.copy(alpha = 0.12f)) else Modifier),
             ) {
                 item(key = "queue_top_spacer") {
                     Spacer(modifier = Modifier.height(0.dp))
@@ -932,7 +810,11 @@ fun Queue(
                 " \u2022 " + makeTimeString(queueLength * 1000L)
 
         val headerModifier =
-            if (apple) {
+            if (inline) {
+                Modifier
+                    .onSizeChanged { headerHeightPx = it.height }
+                    .fillMaxWidth()
+            } else if (apple) {
                 Modifier
                     .onSizeChanged { headerHeightPx = it.height }
                     .fillMaxWidth()
@@ -1077,69 +959,71 @@ fun Queue(
             }
         }
 
-        Box(
-            modifier =
-                Modifier
-                    .align(Alignment.BottomCenter)
-                    .windowInsetsPadding(
-                        WindowInsets.systemBars
-                            .only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal),
-                    ).padding(horizontal = 28.dp, vertical = QueueFloatingGap),
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
+        if (!inline) {
+            Box(
                 modifier =
                     Modifier
-                        .align(Alignment.Center)
-                        .widthIn(max = 360.dp)
-                        .fillMaxWidth()
-                        .height(QueueFooterHeight)
-                        .queueGlass(queueHaze, CircleShape, pureBlack)
-                        .padding(horizontal = 6.dp),
+                        .align(Alignment.BottomCenter)
+                        .windowInsetsPadding(
+                            WindowInsets.systemBars
+                                .only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal),
+                        ).padding(horizontal = 28.dp, vertical = QueueFloatingGap),
             ) {
-                QueueControlButton(
-                    iconRes = R.drawable.shuffle,
-                    active = shuffleModeEnabled,
-                    enabled = !isListenTogetherGuest,
-                    onClick = {
-                        coroutineScope
-                            .launch {
-                                lazyListState.animateScrollToItem(
-                                    if (playerConnection.player.shuffleModeEnabled) playerConnection.player.currentMediaItemIndex else 0,
-                                )
-                            }.invokeOnCompletion {
-                                playerConnection.player.shuffleModeEnabled =
-                                    !playerConnection.player.shuffleModeEnabled
-                            }
-                    },
-                )
-
-                Box(
-                    contentAlignment = Alignment.Center,
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
                     modifier =
                         Modifier
-                            .weight(1f)
-                            .fillMaxHeight()
-                            .clip(CircleShape)
-                            .clickable { state.collapseSoft() },
+                            .align(Alignment.Center)
+                            .widthIn(max = 360.dp)
+                            .fillMaxWidth()
+                            .height(QueueFooterHeight)
+                            .queueGlass(queueHaze, CircleShape, pureBlack)
+                            .padding(horizontal = 6.dp),
                 ) {
-                    Icon(
-                        painter = painterResource(R.drawable.expand_more),
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f),
+                    QueueControlButton(
+                        iconRes = R.drawable.shuffle,
+                        active = shuffleModeEnabled,
+                        enabled = !isListenTogetherGuest,
+                        onClick = {
+                            coroutineScope
+                                .launch {
+                                    lazyListState.animateScrollToItem(
+                                        if (playerConnection.player.shuffleModeEnabled) playerConnection.player.currentMediaItemIndex else 0,
+                                    )
+                                }.invokeOnCompletion {
+                                    playerConnection.player.shuffleModeEnabled =
+                                        !playerConnection.player.shuffleModeEnabled
+                                }
+                        },
+                    )
+
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier =
+                            Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                                .clip(CircleShape)
+                                .clickable { state.collapseSoft() },
+                    ) {
+                        Icon(
+                            painter = painterResource(R.drawable.expand_more),
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f),
+                        )
+                    }
+
+                    QueueControlButton(
+                        iconRes =
+                            when (repeatMode) {
+                                Player.REPEAT_MODE_ONE -> R.drawable.repeat_one
+                                else -> R.drawable.repeat
+                            },
+                        active = repeatMode != Player.REPEAT_MODE_OFF,
+                        enabled = !isListenTogetherGuest,
+                        onClick = playerConnection.player::toggleRepeatMode,
                     )
                 }
-
-                QueueControlButton(
-                    iconRes =
-                        when (repeatMode) {
-                            Player.REPEAT_MODE_ONE -> R.drawable.repeat_one
-                            else -> R.drawable.repeat
-                        },
-                    active = repeatMode != Player.REPEAT_MODE_OFF,
-                    enabled = !isListenTogetherGuest,
-                    onClick = playerConnection.player::toggleRepeatMode,
-                )
             }
         }
 
@@ -1149,12 +1033,231 @@ fun Queue(
                 Modifier
                     .padding(
                         bottom =
-                            QueueFooterHeight + 24.dp +
-                                WindowInsets.systemBars
-                                    .asPaddingValues()
-                                    .calculateBottomPadding(),
+                            if (inline) {
+                                8.dp
+                            } else {
+                                QueueFooterHeight + 24.dp +
+                                    WindowInsets.systemBars
+                                        .asPaddingValues()
+                                        .calculateBottomPadding()
+                            },
                     ).align(Alignment.BottomCenter),
         )
+    }
+
+    if (inline) {
+        InlineQueueColors(contentColor = TextBackgroundColor) {
+            Box(modifier = modifier, content = queueContent)
+        }
+        return
+    }
+
+    BottomSheet(
+        state = state,
+        modifier = modifier,
+        background = {
+            Box(Modifier.fillMaxSize().background(Color.Unspecified))
+        },
+        collapsedContent = {
+            if (useNewPlayerDesign) {
+                // New design: the button row now lives above the slider in Player.kt
+                Spacer(Modifier.fillMaxWidth())
+            } else {
+                // Old design
+                Row(
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 30.dp, vertical = 12.dp)
+                            .windowInsetsPadding(
+                                WindowInsets.systemBars
+                                    .only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal),
+                            ),
+                ) {
+                    TextButton(
+                        onClick = { state.expandSoft() },
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Icon(
+                                painter = painterResource(id = R.drawable.queue_music),
+                                contentDescription = null,
+                                modifier = Modifier.size(20.dp),
+                                tint = TextBackgroundColor,
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = stringResource(id = R.string.queue),
+                                color = TextBackgroundColor,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.basicMarquee(),
+                            )
+                        }
+                    }
+
+                    TextButton(
+                        enabled = !isListenTogetherGuest,
+                        onClick = {
+                            if (!isListenTogetherGuest) {
+                                com.wavlin.music.ui.kit.SleepTimerOverlayRequest.requested = true
+                            }
+                        },
+                        modifier = Modifier.weight(1.2f),
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Icon(
+                                painter = painterResource(id = R.drawable.bedtime),
+                                contentDescription = null,
+                                modifier = Modifier.size(20.dp),
+                                tint = TextBackgroundColor,
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            AnimatedContent(
+                                label = "sleepTimer",
+                                targetState = sleepTimerEnabled,
+                            ) { enabled ->
+                                if (enabled) {
+                                    Text(
+                                        text = makeTimeString(sleepTimerTimeLeft),
+                                        color = TextBackgroundColor,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        textAlign = TextAlign.Center,
+                                        modifier = Modifier.basicMarquee(),
+                                    )
+                                } else {
+                                    Text(
+                                        text = stringResource(id = R.string.sleep_timer),
+                                        color = TextBackgroundColor,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        textAlign = TextAlign.Center,
+                                        modifier = Modifier.basicMarquee(),
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    TextButton(
+                        onClick = {
+                            onToggleLyrics()
+                        },
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Icon(
+                                painter = painterResource(id = R.drawable.lyrics),
+                                contentDescription = null,
+                                modifier = Modifier.size(20.dp),
+                                tint = TextBackgroundColor,
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = stringResource(R.string.lyrics),
+                                color = TextBackgroundColor,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.basicMarquee(),
+                            )
+                        }
+                    }
+                }
+            }
+
+        },
+    ) {
+        queueContent()
+    }
+}
+
+/** Recolours the queue so it reads on the player background, which can differ from the app surface. */
+@Composable
+private fun InlineQueueColors(
+    contentColor: Color,
+    content: @Composable () -> Unit,
+) {
+    val colors =
+        MaterialTheme.colorScheme.copy(
+            primary = contentColor,
+            onPrimary = if (contentColor.luminance() > 0.5f) Color.Black else Color.White,
+            onSurface = contentColor,
+            onSurfaceVariant = contentColor.copy(alpha = 0.7f),
+        )
+    MaterialTheme(colorScheme = colors) {
+        CompositionLocalProvider(LocalContentColor provides contentColor, content = content)
+    }
+}
+
+/** Compact current-song row above the inline queue: cover, title, artist, like and the player menu. */
+@Composable
+internal fun InlineQueueNowPlaying(
+    mediaMetadata: MediaMetadata,
+    playerBottomSheetState: BottomSheetState,
+    contentColor: Color,
+    modifier: Modifier = Modifier,
+) {
+    val playerConnection = LocalPlayerConnection.current ?: return
+    val currentSong by playerConnection.currentSong.collectAsStateWithLifecycle(initialValue = null)
+    val isEpisode = currentSong?.song?.isEpisode == true
+    val isFavorite = if (isEpisode) currentSong?.song?.inLibrary != null else currentSong?.song?.liked == true
+    val andText = stringResource(R.string.and)
+
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = modifier.fillMaxWidth().padding(start = 22.dp, end = 12.dp, top = 8.dp, bottom = 4.dp),
+    ) {
+        ItemThumbnail(
+            thumbnailUrl = mediaMetadata.thumbnailUrl,
+            albumIndex = null,
+            isSelected = false,
+            isActive = false,
+            isPlaying = false,
+            shape = artworkShape(),
+            modifier = Modifier.size(60.dp),
+        )
+        Column(modifier = Modifier.weight(1f).padding(horizontal = 12.dp)) {
+            Text(
+                text = mediaMetadata.title,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = contentColor,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = mediaMetadata.artists.joinToArtistString(" $andText ") { it.name },
+                style = MaterialTheme.typography.bodyMedium,
+                color = contentColor.copy(alpha = 0.7f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        IconButton(onClick = playerConnection::toggleLike) {
+            Icon(
+                painter = painterResource(if (isFavorite) R.drawable.favorite else R.drawable.favorite_border),
+                contentDescription = null,
+                tint = if (isFavorite) MaterialTheme.colorScheme.error else contentColor,
+            )
+        }
+        PlayerMoreDotsButton(mediaMetadata = mediaMetadata, state = playerBottomSheetState, tint = contentColor)
     }
 }
 
