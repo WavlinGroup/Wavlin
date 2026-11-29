@@ -63,11 +63,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -533,18 +536,30 @@ private fun LyricsMode(
     onTouch: () -> Unit,
 ) {
     Box(modifier = Modifier.fillMaxSize()) {
-        Box(modifier = Modifier.fillMaxHeight().fillMaxWidth(0.6f).graphicsLayer { alpha = SurfaceAlpha }) {
+        // The cover fades out to transparent on its right side, so no edge shows against the card.
+        Box(
+            modifier =
+                Modifier
+                    .fillMaxHeight()
+                    .fillMaxWidth(0.6f)
+                    .graphicsLayer {
+                        alpha = SurfaceAlpha
+                        compositingStrategy = CompositingStrategy.Offscreen
+                    }.drawWithContent {
+                        drawContent()
+                        drawRect(
+                            brush = Brush.horizontalGradient(0f to Color.Black, 0.45f to Color.Black.copy(alpha = 0.6f), 1f to Color.Transparent),
+                            blendMode = BlendMode.DstIn,
+                        )
+                    },
+        ) {
             AsyncImage(
                 model = song.thumbnailUrl,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize(),
             )
-            Box(
-                Modifier
-                    .fillMaxSize()
-                    .background(Brush.horizontalGradient(0f to Color.Black.copy(alpha = 0.1f), 0.55f to Color.Black.copy(alpha = 0.55f), 1f to Color.Black)),
-            )
+            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.15f)))
             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.45f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.75f))))
         }
 
