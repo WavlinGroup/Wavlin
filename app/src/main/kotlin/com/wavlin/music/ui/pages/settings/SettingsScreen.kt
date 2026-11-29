@@ -5,6 +5,7 @@
 
 package com.wavlin.music.ui.pages.settings
 
+import com.wavlin.music.ui.kit.Material3SettingsTiles
 import com.wavlin.music.ui.kit.pinkTopBarColors
 import android.content.ActivityNotFoundException
 import android.content.Intent
@@ -80,7 +81,7 @@ fun SettingsScreen(
         Spacer(modifier = Modifier.height(8.dp))
 
         // User Interface Section
-        Material3SettingsGroup(
+        Material3SettingsTiles(
             title = stringResource(R.string.settings_section_ui),
             items = listOf(
                 Material3SettingsItem(
@@ -101,7 +102,7 @@ fun SettingsScreen(
         Spacer(modifier = Modifier.height(16.dp))
 
         // Player & Content Section (Android Auto is only listed when it is installed)
-        Material3SettingsGroup(
+        Material3SettingsTiles(
             title = stringResource(R.string.settings_section_player_content),
             items = buildList {
                 add(

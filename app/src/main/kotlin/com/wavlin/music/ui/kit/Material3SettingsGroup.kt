@@ -5,6 +5,16 @@
 
 package com.wavlin.music.ui.kit
 
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.getValue
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -365,6 +375,149 @@ private fun SettingsRow(
                 tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
                 modifier = Modifier.size(20.dp),
             )
+        }
+    }
+}
+
+
+/**
+ * Settings sections as a grid of two-column tiles instead of a list of rows: icon chip on top, title and one line of
+ * description below. Glass in Apple Music style, tonal with a lit rim in Material 3. Other layouts get the plain group.
+ * A last tile that has no partner takes the full width.
+ */
+@Composable
+fun Material3SettingsTiles(
+    title: String? = null,
+    items: List<Material3SettingsItem>,
+    modifier: Modifier = Modifier,
+) {
+    if (!com.wavlin.music.ui.style.LocalWavlinLayout.current) {
+        Material3SettingsGroup(title = title, items = items, modifier = modifier)
+        return
+    }
+    val apple = LocalInterfaceAppleMusic.current
+    val scheme = MaterialTheme.colorScheme
+    Column(modifier = modifier.fillMaxWidth()) {
+        title?.let {
+            if (apple) {
+                Text(
+                    text = it.uppercase(),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = scheme.onSurfaceVariant,
+                    modifier = Modifier.padding(start = 20.dp, top = 12.dp, bottom = 8.dp),
+                )
+            } else {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.padding(start = 20.dp, top = 20.dp, bottom = 8.dp),
+                ) {
+                    Box(Modifier.size(7.dp).clip(CircleShape).background(scheme.primary))
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = it,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = scheme.primary,
+                    )
+                }
+            }
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            items.chunked(2).forEachIndexed { rowIndex, pair ->
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+                ) {
+                    pair.forEachIndexed { column, item ->
+                        SettingsTile(
+                            item = item,
+                            apple = apple,
+                            index = rowIndex * 2 + column,
+                            modifier = Modifier.weight(1f).fillMaxHeight(),
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SettingsTile(
+    item: Material3SettingsItem,
+    apple: Boolean,
+    index: Int,
+    modifier: Modifier = Modifier,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val shape = RoundedCornerShape(if (apple) 24.dp else 28.dp)
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) 0.96f else 1f,
+        animationSpec = spring(dampingRatio = 0.7f, stiffness = 500f),
+        label = "settingsTileScale",
+    )
+    val (tile, onTile) = when (index % 3) {
+        0 -> scheme.primary to scheme.onPrimary
+        1 -> scheme.tertiary to scheme.onTertiary
+        else -> scheme.secondary to scheme.onSecondary
+    }
+    val enabled = item.enabled && item.onClick != null
+
+    Box(
+        modifier = modifier
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
+            .wavlinPanel(shape, scheme.surfaceContainerHigh.copy(alpha = 0.62f))
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                enabled = enabled,
+                onClick = { item.onClick?.invoke() },
+            ),
+    ) {
+        Column(
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+            modifier = Modifier.fillMaxSize().padding(16.dp),
+        ) {
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .size(44.dp)
+                    .clip(RoundedCornerShape(if (apple) 12.dp else 15.dp))
+                    .then(
+                        if (apple) {
+                            Modifier.background(tile)
+                        } else {
+                            Modifier.background(
+                                Brush.linearGradient(
+                                    listOf(scheme.primary.copy(alpha = 0.32f), scheme.tertiary.copy(alpha = 0.18f)),
+                                ),
+                            )
+                        },
+                    ),
+            ) {
+                item.icon?.let { painter ->
+                    Icon(
+                        painter = painter,
+                        contentDescription = null,
+                        tint = if (apple) onTile else scheme.primary,
+                        modifier = Modifier.size(24.dp),
+                    )
+                }
+            }
+            Spacer(Modifier.weight(1f).heightIn(min = 14.dp))
+            ProvideTextStyle(MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold, color = scheme.onSurface)) {
+                item.title()
+            }
+            item.description?.let { description ->
+                ProvideTextStyle(MaterialTheme.typography.bodySmall.copy(color = scheme.onSurfaceVariant)) {
+                    description()
+                }
+            }
         }
     }
 }
