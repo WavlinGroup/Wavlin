@@ -108,6 +108,14 @@ private const val PausedHideMs = 30_000L
 private const val ExpandedIdleMs = 8_000L
 private const val SwipeThreshold = 60f
 
+/** How opaque the island surface is. 1f is solid black; lower lets the screen behind show through. */
+private const val SurfaceAlpha = 0.86f
+
+/** Landscape notch: flat against the top edge, rounded only at the bottom. */
+internal val NotchCompactHeight = 32.dp
+private val NotchCompactCorner = 14.dp
+private val NotchExpandedCorner = 28.dp
+
 /** Compact width without the gap for the camera: cover, level bars and their padding. */
 private val CompactChrome = 61.dp
 private val DefaultCameraGap = 76.dp
@@ -124,6 +132,7 @@ internal data class IslandLayout(
     val expandedWidth: Dp,
     val expandedHeight: Dp,
     val expandedTopInset: Dp,
+    val notch: Boolean,
 )
 
 internal fun islandLayout(
@@ -131,6 +140,7 @@ internal fun islandLayout(
     cameraGap: Dp = DefaultCameraGap,
     compactHeight: Dp = 36.dp,
     expandedTopInset: Dp = 0.dp,
+    notch: Boolean = false,
 ) = IslandLayout(
     compactWidth = CompactChrome + cameraGap,
     compactHeight = compactHeight,
@@ -138,6 +148,7 @@ internal fun islandLayout(
     expandedWidth = minOf(screenWidth - 20.dp, ExpandedMaxWidth),
     expandedHeight = ExpandedBodyHeight + expandedTopInset,
     expandedTopInset = expandedTopInset,
+    notch = notch,
 )
 
 private data class Playback(
@@ -193,7 +204,19 @@ internal fun DynamicIsland(
     val settle = spring<Dp>(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow)
     val width by transition.animateDp({ settle }, label = "islandWidth") { if (it) layout.expandedWidth else layout.compactWidth }
     val height by transition.animateDp({ settle }, label = "islandHeight") { if (it) layout.expandedHeight else layout.compactHeight }
-    val corner by transition.animateDp({ settle }, label = "islandCorner") { if (it) 34.dp else layout.compactHeight / 2 }
+    val corner by transition.animateDp({ settle }, label = "islandCorner") {
+        when {
+            it -> if (layout.notch) NotchExpandedCorner else 34.dp
+            layout.notch -> NotchCompactCorner
+            else -> layout.compactHeight / 2
+        }
+    }
+    val shape =
+        if (layout.notch) {
+            RoundedCornerShape(topStart = 0.dp, topEnd = 0.dp, bottomEnd = corner, bottomStart = corner)
+        } else {
+            RoundedCornerShape(corner)
+        }
     val expandedAlpha by transition.animateFloat(
         transitionSpec = { tween(if (targetState) 260 else 140) },
         label = "islandAlpha",
@@ -202,7 +225,7 @@ internal fun DynamicIsland(
     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         Box(
             contentAlignment = Alignment.TopCenter,
-            modifier = Modifier.width(width).height(height).islandSurface(accent, RoundedCornerShape(corner)),
+            modifier = Modifier.width(width).height(height).islandSurface(accent, shape),
         ) {
             if (expandedAlpha < 1f) {
                 CompactIsland(
@@ -299,9 +322,11 @@ private fun ExpandedIsland(
     modifier: Modifier = Modifier,
 ) {
     val collapse by rememberUpdatedState(onCollapse)
-    // Any touch restarts the idle countdown.
+    // Any touch restarts the idle countdown. It does not run while the lyrics are open, so the card stays for reading.
     var touches by remember { mutableIntStateOf(0) }
-    LaunchedEffect(touches) {
+    var showLyrics by remember { mutableStateOf(false) }
+    LaunchedEffect(touches, showLyrics) {
+        if (showLyrics) return@LaunchedEffect
         delay(ExpandedIdleMs)
         collapse()
     }
@@ -335,7 +360,6 @@ private fun ExpandedIsland(
         }
     }
 
-    var showLyrics by remember { mutableStateOf(false) }
     var dragUp by remember { mutableFloatStateOf(0f) }
     val touch: () -> Unit = { touches++ }
     val topPadding = 14.dp + layout.expandedTopInset
@@ -465,7 +489,7 @@ private fun LyricsMode(
     onTouch: () -> Unit,
 ) {
     Box(modifier = Modifier.fillMaxSize()) {
-        Box(modifier = Modifier.fillMaxHeight().fillMaxWidth(0.6f)) {
+        Box(modifier = Modifier.fillMaxHeight().fillMaxWidth(0.6f).graphicsLayer { alpha = SurfaceAlpha }) {
             AsyncImage(
                 model = song.thumbnailUrl,
                 contentDescription = null,
@@ -667,13 +691,18 @@ private fun IslandButton(
     }
 }
 
-/** Black pane with a glow of the artwork colour at the bottom and a thin lit rim. */
+/** Slightly see-through black pane with a glow of the artwork colour at the bottom and a thin lit rim. */
 private fun Modifier.islandSurface(
     accent: Color,
     shape: androidx.compose.ui.graphics.Shape,
 ): Modifier =
     clip(shape)
-        .background(Brush.verticalGradient(0.35f to Color.Black, 1f to lerp(Color.Black, accent, 0.38f)))
+        .background(
+            Brush.verticalGradient(
+                0.35f to Color.Black.copy(alpha = SurfaceAlpha),
+                1f to lerp(Color.Black, accent, 0.38f).copy(alpha = SurfaceAlpha),
+            ),
+        )
         .border(0.75.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.10f), Color.White.copy(alpha = 0.28f))), shape)
 
 /** Four bars that move while music plays and rest as dots when paused. */

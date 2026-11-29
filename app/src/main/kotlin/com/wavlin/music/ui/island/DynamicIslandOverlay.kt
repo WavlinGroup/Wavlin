@@ -93,6 +93,7 @@ class DynamicIslandOverlay(
     private data class Wanted(
         val visible: Boolean,
         val accessibility: IslandAccessibilityService?,
+        val landscape: Boolean,
     )
 
     private class Placement(
@@ -127,10 +128,11 @@ class DynamicIslandOverlay(
                     Wanted(
                         visible = enabled && !inForeground && hasSong && !(hideInLandscape && landscape) && canShow,
                         accessibility = accessibility,
+                        landscape = landscape,
                     )
                 }.distinctUntilChanged()
                     .collect { wanted ->
-                        if (wanted.visible) show(wanted.accessibility) else hide()
+                        if (wanted.visible) show(wanted.accessibility, wanted.landscape) else hide()
                     }
             }
     }
@@ -167,13 +169,17 @@ class DynamicIslandOverlay(
         return metrics.widthPixels > metrics.heightPixels
     }
 
-    private fun show(accessibility: IslandAccessibilityService?) {
-        if (pill != null && hostedBy === accessibility) return
+    private fun show(
+        accessibility: IslandAccessibilityService?,
+        landscape: Boolean,
+    ) {
+        // Turning the phone rebuilds the windows: landscape gets the notch layout, portrait the floating island.
+        if (pill != null && hostedBy === accessibility && placement?.layout?.notch == landscape) return
         hide()
 
         val context: Context = accessibility ?: service
         val windowManager = context.getSystemService(Context.WINDOW_SERVICE) as WindowManager
-        val newPlacement = buildPlacement(windowManager, accessibility != null)
+        val newPlacement = buildPlacement(windowManager, accessibility != null, landscape)
         host = windowManager
         hostContext = context
         hostedBy = accessibility
@@ -286,25 +292,32 @@ class DynamicIslandOverlay(
     private fun buildPlacement(
         windowManager: WindowManager,
         accessibility: Boolean,
+        landscape: Boolean,
     ): Placement {
         val density = service.resources.displayMetrics.density
-        val screenWidthPx = service.resources.displayMetrics.widthPixels
+        // The display's own width, so a rotation that the app resources have not caught up with yet does not skew it.
+        val screenWidthPx = realDisplayWidthPx() ?: service.resources.displayMetrics.widthPixels
         val screenWidth = (screenWidthPx / density).dp
         val hole = findCameraCutout(windowManager, screenWidthPx)
 
         if (hole == null) {
             return Placement(
-                layout = islandLayout(screenWidth = screenWidth),
+                layout =
+                    islandLayout(
+                        screenWidth = screenWidth,
+                        compactHeight = if (landscape) NotchCompactHeight else 36.dp,
+                        notch = landscape,
+                    ),
                 density = density,
                 screenWidthPx = screenWidthPx,
                 xPx = 0,
-                yPx = (4 * density).toInt(),
+                yPx = if (landscape) 0 else (4 * density).toInt(),
                 accessibility = accessibility,
             )
         }
 
         val margin = CameraMarginDp * density
-        val yPx = max(0f, hole.top - margin)
+        val yPx = if (landscape) 0f else max(0f, hole.top - margin)
         val heightPx = max(34 * density, hole.bottom + margin - yPx)
         val cameraGap = (hole.width() / density).dp + (2 * CameraMarginDp + 4).dp
         val topInset = ((hole.bottom + margin - yPx) / density).dp + 2.dp
@@ -315,6 +328,7 @@ class DynamicIslandOverlay(
                     cameraGap = cameraGap,
                     compactHeight = (heightPx / density).dp,
                     expandedTopInset = (topInset - 14.dp).coerceAtLeast(0.dp),
+                    notch = landscape,
                 ),
             density = density,
             screenWidthPx = screenWidthPx,
@@ -322,6 +336,15 @@ class DynamicIslandOverlay(
             yPx = yPx.toInt(),
             accessibility = accessibility,
         )
+    }
+
+    @Suppress("DEPRECATION")
+    private fun realDisplayWidthPx(): Int? {
+        val displays = service.getSystemService(Context.DISPLAY_SERVICE) as DisplayManager
+        val display = displays.getDisplay(Display.DEFAULT_DISPLAY) ?: return null
+        val metrics = DisplayMetrics()
+        display.getRealMetrics(metrics)
+        return metrics.widthPixels.takeIf { it > 0 }
     }
 
     /** The cutout touching the top edge, if the phone has one and Android reports it. */
