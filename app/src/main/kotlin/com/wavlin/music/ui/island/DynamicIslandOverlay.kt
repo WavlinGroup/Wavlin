@@ -301,17 +301,19 @@ class DynamicIslandOverlay(
         val hole = findCameraCutout(windowManager, screenWidthPx)
 
         if (hole == null) {
+            val yDp = if (landscape) 0.dp else 4.dp
             return Placement(
                 layout =
                     islandLayout(
                         screenWidth = screenWidth,
                         compactHeight = if (landscape) NotchCompactHeight else 36.dp,
+                        expandedTopGap = if (landscape) 0.dp else (ExpandedMinTop - yDp).coerceAtLeast(0.dp),
                         notch = landscape,
                     ),
                 density = density,
                 screenWidthPx = screenWidthPx,
                 xPx = 0,
-                yPx = if (landscape) 0 else (4 * density).toInt(),
+                yPx = (yDp.value * density).toInt(),
                 accessibility = accessibility,
             )
         }
@@ -321,13 +323,16 @@ class DynamicIslandOverlay(
         val heightPx = max(34 * density, hole.bottom + margin - yPx)
         val cameraGap = (hole.width() / density).dp + (2 * CameraMarginDp + 4).dp
         val topInset = ((hole.bottom + margin - yPx) / density).dp + 2.dp
+        // The open card sits a little below the top edge. The notch in landscape stays flush.
+        val topGap = if (landscape) 0.dp else (ExpandedMinTop - (yPx / density).dp).coerceAtLeast(0.dp)
         return Placement(
             layout =
                 islandLayout(
                     screenWidth = screenWidth,
                     cameraGap = cameraGap,
                     compactHeight = (heightPx / density).dp,
-                    expandedTopInset = (topInset - 14.dp).coerceAtLeast(0.dp),
+                    expandedTopInset = (topInset - topGap - 14.dp).coerceAtLeast(0.dp),
+                    expandedTopGap = topGap,
                     notch = landscape,
                 ),
             density = density,
@@ -366,7 +371,7 @@ class DynamicIslandOverlay(
     ): WindowManager.LayoutParams {
         val layout = placement.layout
         val widthPx = ceil((if (open) layout.expandedWidth else layout.compactWidth).value * placement.density).toInt()
-        val heightPx = ceil((if (open) layout.expandedHeight else layout.compactHeight).value * placement.density).toInt()
+        val heightPx = ceil((if (open) layout.expandedWindowHeight else layout.compactHeight).value * placement.density).toInt()
         val maxShift = ((placement.screenWidthPx - widthPx) / 2).coerceAtLeast(0)
         val flags =
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or

@@ -120,10 +120,14 @@ private val NotchExpandedCorner = 28.dp
 /** Compact width without the gap for the camera: cover, level bars and their padding. */
 private val CompactChrome = 61.dp
 private val DefaultCameraGap = 76.dp
-private val ExpandedMaxWidth = 400.dp
+private val ExpandedMaxWidth = 340.dp
+private val ExpandedSideMargin = 20.dp
+
+/** Space the open card keeps above itself, so it never touches the top edge of the screen. */
+internal val ExpandedMinTop = 8.dp
 
 /** Same height in player and lyrics mode, so switching modes never moves the window. */
-private val ExpandedBodyHeight = 200.dp
+private val ExpandedBodyHeight = 184.dp
 
 /** Fixed sizes of the island in both states, so the window never has to resize while it animates. */
 internal data class IslandLayout(
@@ -133,22 +137,28 @@ internal data class IslandLayout(
     val expandedWidth: Dp,
     val expandedHeight: Dp,
     val expandedTopInset: Dp,
+    val expandedTopGap: Dp,
     val notch: Boolean,
-)
+) {
+    /** The open card's window is taller than the card itself by the gap above it. */
+    val expandedWindowHeight: Dp get() = expandedHeight + expandedTopGap
+}
 
 internal fun islandLayout(
     screenWidth: Dp,
     cameraGap: Dp = DefaultCameraGap,
     compactHeight: Dp = 36.dp,
     expandedTopInset: Dp = 0.dp,
+    expandedTopGap: Dp = 0.dp,
     notch: Boolean = false,
 ) = IslandLayout(
     compactWidth = CompactChrome + cameraGap,
     compactHeight = compactHeight,
     cameraGap = cameraGap,
-    expandedWidth = minOf(screenWidth - 20.dp, ExpandedMaxWidth),
+    expandedWidth = minOf(screenWidth - ExpandedSideMargin * 2, ExpandedMaxWidth),
     expandedHeight = ExpandedBodyHeight + expandedTopInset,
     expandedTopInset = expandedTopInset,
+    expandedTopGap = expandedTopGap,
     notch = notch,
 )
 
@@ -212,6 +222,7 @@ internal fun DynamicIsland(
             else -> layout.compactHeight / 2
         }
     }
+    val topGap by transition.animateDp({ settle }, label = "islandTopGap") { if (it) layout.expandedTopGap else 0.dp }
     val shape =
         if (layout.notch) {
             RoundedCornerShape(topStart = 0.dp, topEnd = 0.dp, bottomEnd = corner, bottomStart = corner)
@@ -226,7 +237,7 @@ internal fun DynamicIsland(
     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         Box(
             contentAlignment = Alignment.TopCenter,
-            modifier = Modifier.width(width).height(height).islandSurface(accent, shape),
+            modifier = Modifier.padding(top = topGap).width(width).height(height).islandSurface(accent, shape),
         ) {
             if (expandedAlpha < 1f) {
                 CompactIsland(
