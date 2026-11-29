@@ -18,6 +18,7 @@ import android.util.DisplayMetrics
 import android.view.Display
 import android.view.Gravity
 import android.view.MotionEvent
+import android.view.View
 import android.view.WindowManager
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
@@ -266,8 +267,18 @@ class DynamicIslandOverlay(
                 )
             } ?: return
         card = added
-        // The card starts as the pill, drawn on top of it, then grows.
-        added.view.post { if (card === added) expanded = true }
+        // The card starts as the pill, drawn on top of it, then grows. The pill is hidden once the card covers
+        // it, because the card is see-through and the pill would show behind it.
+        added.view.post {
+            if (card === added) {
+                expanded = true
+                setPillVisible(false)
+            }
+        }
+    }
+
+    private fun setPillVisible(visible: Boolean) {
+        pill?.view?.visibility = if (visible) View.VISIBLE else View.INVISIBLE
     }
 
     /** The card closing by its own idle timer comes through here too. */
@@ -285,6 +296,7 @@ class DynamicIslandOverlay(
                 if (!expanded) {
                     removeWindow(card)
                     card = null
+                    setPillVisible(true)
                 }
             }
     }
