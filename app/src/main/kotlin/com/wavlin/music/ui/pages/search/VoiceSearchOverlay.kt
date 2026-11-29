@@ -126,6 +126,7 @@ private fun MicPulse(level: Float) {
 private fun VoiceSearchState.titleRes(): Int =
     when (this) {
         is VoiceSearchState.Searching -> R.string.voice_search_searching
+        is VoiceSearchState.Speaking -> R.string.voice_search_found
         is VoiceSearchState.Failed -> reason.messageRes()
         else -> R.string.voice_search_listening
     }
@@ -135,6 +136,7 @@ private fun VoiceSearchState.body(): String? =
     when (this) {
         is VoiceSearchState.Listening -> transcript.takeIf { it.isNotBlank() }
         is VoiceSearchState.Searching -> query
+        is VoiceSearchState.Speaking -> song.title
         is VoiceSearchState.Failed -> heard.takeIf { it.isNotBlank() }
         else -> null
     }

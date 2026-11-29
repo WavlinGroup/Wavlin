@@ -1295,4 +1295,11 @@
     <string name="voice_search_network">Voice search needs an internet connection.</string>
     <string name="voice_search_permission">Allow microphone access to use voice search.</string>
     <string name="voice_search_failed">Voice search failed. Try again.</string>
+    <string name="voice_search_found">Found it</string>
+    <string name="voice_speak_playing">Playing %1$s by %2$s</string>
+    <string name="voice_speak_playing_no_artist">Playing %1$s</string>
+    <string name="voice_speak_no_speech">Sorry, I did not hear anything.</string>
+    <string name="voice_speak_no_result">Sorry, I could not find a song for that.</string>
+    <string name="voice_speak_network">Sorry, voice search needs an internet connection.</string>
+    <string name="voice_speak_failed">Sorry, something went wrong.</string>
 </resources>

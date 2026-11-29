@@ -18,6 +18,7 @@ import com.wavlin.innertube.models.SongItem
 import com.wavlin.innertube.models.filterExplicit
 import com.wavlin.innertube.models.filterVideoSongs
 import com.wavlin.innertube.models.filterYoutubeShorts
+import com.wavlin.music.R
 import com.wavlin.music.core.config.HideExplicitKey
 import com.wavlin.music.core.config.HideVideoSongsKey
 import com.wavlin.music.core.config.HideYoutubeShortsKey
@@ -25,6 +26,8 @@ import com.wavlin.music.core.util.dataStore
 import com.wavlin.music.core.util.get
 import com.wavlin.music.core.util.reportException
 import com.wavlin.music.voice.VoiceCommand
+import com.wavlin.music.voice.VoiceSpeaker
+import com.wavlin.music.voice.VoiceSpeech
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Job
@@ -50,6 +53,11 @@ sealed interface VoiceSearchState {
         val query: String,
     ) : VoiceSearchState
 
+    /** The song is found and its name is being spoken. It plays once the voice has finished. */
+    data class Speaking(
+        val song: SongItem,
+    ) : VoiceSearchState
+
     data class Found(
         val song: SongItem,
     ) : VoiceSearchState
@@ -70,6 +78,7 @@ constructor(
     private val mutableState = MutableStateFlow<VoiceSearchState>(VoiceSearchState.Idle)
     val state: StateFlow<VoiceSearchState> = mutableState.asStateFlow()
 
+    private val speaker = VoiceSpeaker(context)
     private var recognizer: SpeechRecognizer? = null
     private var searchJob: Job? = null
 
@@ -100,12 +109,13 @@ constructor(
 
     fun fail(reason: VoiceSearchFailure) {
         release()
-        mutableState.value = VoiceSearchState.Failed(reason)
+        showFailure(reason)
     }
 
     /** Stops listening and searching and hides the voice search. Also used once a song has been handed over. */
     fun dismiss() {
         release()
+        speaker.stop()
         searchJob?.cancel()
         searchJob = null
         mutableState.value = VoiceSearchState.Idle
@@ -129,7 +139,7 @@ constructor(
             override fun onError(error: Int) {
                 val heard = (mutableState.value as? VoiceSearchState.Listening)?.transcript.orEmpty()
                 release()
-                mutableState.value = VoiceSearchState.Failed(error.toFailure(), heard)
+                showFailure(error.toFailure(), heard)
             }
 
             override fun onResults(results: Bundle?) {
@@ -153,7 +163,7 @@ constructor(
     private fun search(spoken: String) {
         val query = VoiceCommand.toSearchQuery(spoken)
         if (query.isEmpty()) {
-            mutableState.value = VoiceSearchState.Failed(VoiceSearchFailure.NoSpeech, spoken)
+            showFailure(VoiceSearchFailure.NoSpeech, spoken)
             return
         }
         mutableState.value = VoiceSearchState.Searching(query)
@@ -166,24 +176,55 @@ constructor(
                 ensureActive()
                 result.onFailure { reportException(it) }
                 val items = result.getOrNull()?.items
-                mutableState.value =
-                    if (items == null) {
-                        VoiceSearchState.Failed(VoiceSearchFailure.Network, query)
-                    } else {
-                        val song =
-                            items
-                                .filterExplicit(hideExplicit)
-                                .filterVideoSongs(hideVideoSongs)
-                                .filterYoutubeShorts(hideYoutubeShorts)
-                                .filterIsInstance<SongItem>()
-                                .firstOrNull { !it.isEpisode }
-                        if (song != null) {
-                            VoiceSearchState.Found(song)
-                        } else {
-                            VoiceSearchState.Failed(VoiceSearchFailure.NoResult, query)
-                        }
+                if (items == null) {
+                    showFailure(VoiceSearchFailure.Network, query)
+                    return@launch
+                }
+                val song =
+                    items
+                        .filterExplicit(hideExplicit)
+                        .filterVideoSongs(hideVideoSongs)
+                        .filterYoutubeShorts(hideYoutubeShorts)
+                        .filterIsInstance<SongItem>()
+                        .firstOrNull { !it.isEpisode }
+                if (song == null) {
+                    showFailure(VoiceSearchFailure.NoResult, query)
+                    return@launch
+                }
+                mutableState.value = VoiceSearchState.Speaking(song)
+                speaker.speak(playingText(song)) {
+                    if ((mutableState.value as? VoiceSearchState.Speaking)?.song == song) {
+                        mutableState.value = VoiceSearchState.Found(song)
                     }
+                }
             }
+    }
+
+    /** Shows why voice search stopped and says it out loud when there is something useful to say. */
+    private fun showFailure(
+        reason: VoiceSearchFailure,
+        heard: String = "",
+    ) {
+        mutableState.value = VoiceSearchState.Failed(reason, heard)
+        val line =
+            when (reason) {
+                VoiceSearchFailure.NoSpeech -> R.string.voice_speak_no_speech
+                VoiceSearchFailure.NoResult -> R.string.voice_speak_no_result
+                VoiceSearchFailure.Network -> R.string.voice_speak_network
+                VoiceSearchFailure.Generic -> R.string.voice_speak_failed
+                VoiceSearchFailure.Unavailable, VoiceSearchFailure.Permission -> return
+            }
+        speaker.speak(context.getString(line)) {}
+    }
+
+    private fun playingText(song: SongItem): String {
+        val title = VoiceSpeech.spokenTitle(song.title)
+        val artists = VoiceSpeech.spokenArtists(song.artists.map { it.name })
+        return if (artists.isEmpty()) {
+            context.getString(R.string.voice_speak_playing_no_artist, title)
+        } else {
+            context.getString(R.string.voice_speak_playing, title, artists)
+        }
     }
 
     private fun release() {
@@ -196,6 +237,7 @@ constructor(
 
     override fun onCleared() {
         release()
+        speaker.shutdown()
         super.onCleared()
     }
 
