@@ -49,6 +49,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -227,6 +228,37 @@ internal fun Modifier.animatedDockWidth(progress: State<Float>, pillFraction: Fl
 private const val SelectedTabGrowth = 0.9f
 private val SelectedLabelGap = 6.dp
 
+/** Lays out equal-height tabs whose widths follow [pillPos] in the layout phase, so a glide never recomposes the tabs. */
+@Composable
+private fun GlideTabRow(
+    pillPos: () -> Float,
+    modifier: Modifier,
+    content: @Composable () -> Unit,
+) {
+    Layout(content = content, modifier = modifier) { measurables, constraints ->
+        val count = measurables.size
+        if (count == 0) return@Layout layout(constraints.minWidth, constraints.minHeight) {}
+        val pos = pillPos()
+        val weights = FloatArray(count) { 1f + SelectedTabGrowth * (1f - abs(pos - it)).coerceIn(0f, 1f) }
+        val total = weights.sum()
+        val width = constraints.maxWidth
+        val height = constraints.maxHeight
+        var edge = 0f
+        val placeables = measurables.mapIndexed { index, measurable ->
+            val start = edge.roundToInt()
+            edge += width * weights[index] / total
+            measurable.measure(Constraints.fixed((edge.roundToInt() - start).coerceAtLeast(0), height))
+        }
+        layout(width, height) {
+            var x = 0
+            placeables.forEach {
+                it.place(x, 0)
+                x += it.width
+            }
+        }
+    }
+}
+
 private fun Modifier.revealWidth(fraction: () -> Float): Modifier =
     layout { measurable, constraints ->
         val placeable = measurable.measure(constraints.copy(minWidth = 0, maxWidth = Constraints.Infinity))
@@ -254,11 +286,11 @@ private fun DockTabs(
         else -> colors.primaryContainer
     }
 
-    Row(modifier = modifier.padding(6.dp)) {
+    GlideTabRow(pillPos = { glide.pillPos.value }, modifier = modifier.padding(6.dp)) {
         navigationItems.forEachIndexed { index, screen ->
             val routeSelected = isRouteSelected(currentRoute, screen.route, navigationItems)
             val visuallySelected = index == glide.targetIndex
-            val focus = (1f - abs(glide.pillPos.value - index)).coerceIn(0f, 1f)
+            val focus = { (1f - abs(glide.pillPos.value - index)).coerceIn(0f, 1f) }
             val longClick = if (screen == Screens.Search) onSearchLongClick else null
             val tint by animateColorAsState(
                 targetValue = when {
@@ -277,10 +309,14 @@ private fun DockTabs(
 
             Row(
                 modifier = Modifier
-                    .weight(1f + SelectedTabGrowth * focus)
                     .fillMaxSize()
                     .clip(CircleShape)
-                    .background(indicatorColor.copy(alpha = indicatorColor.alpha * focus), CircleShape)
+                    .drawBehind {
+                        drawRoundRect(
+                            color = indicatorColor.copy(alpha = indicatorColor.alpha * focus()),
+                            cornerRadius = CornerRadius(size.height / 2f),
+                        )
+                    }
                     .combinedClickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
@@ -320,8 +356,8 @@ private fun DockTabs(
                     Row(
                         modifier = Modifier
                             .clipToBounds()
-                            .revealWidth { focus }
-                            .graphicsLayer { alpha = focus },
+                            .revealWidth(focus)
+                            .graphicsLayer { alpha = focus() },
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Spacer(Modifier.width(SelectedLabelGap))
