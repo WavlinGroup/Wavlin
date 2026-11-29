@@ -163,6 +163,10 @@ import androidx.compose.runtime.derivedStateOf
 import com.wavlin.music.core.config.SleepTimerFadeOutKey
 import com.wavlin.music.core.config.SleepTimerStopAfterCurrentSongKey
 import androidx.compose.material3.Button
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
@@ -436,6 +440,7 @@ fun Queue(
         var dragInfo by remember { mutableStateOf<Pair<Int, Int>?>(null) }
 
         val density = LocalDensity.current
+        val apple = LocalInterfaceAppleMusic.current
         var headerHeightPx by remember { mutableIntStateOf(0) }
         val headerHeight =
             if (headerHeightPx > 0) {
@@ -540,14 +545,26 @@ fun Queue(
                 Modifier
                     .fillMaxSize()
                     .hazeSource(queueHaze)
-                    .background(background),
+                    .then(
+                        if (apple && !pureBlack) {
+                            Modifier.background(
+                                Brush.verticalGradient(
+                                    0f to lerp(background, MaterialTheme.colorScheme.primary, 0.34f),
+                                    0.6f to background,
+                                    1f to background,
+                                ),
+                            )
+                        } else {
+                            Modifier.background(background)
+                        },
+                    ),
         ) {
             LazyColumn(
                 state = lazyListState,
                 contentPadding =
                     PaddingValues(
                         top = headerHeight + 4.dp,
-                        bottom = bottomInset + QueueFooterHeight + QueueFloatingGap + 16.dp,
+                        bottom = bottomInset + (if (apple) 0.dp else QueueFooterHeight + QueueFloatingGap) + 16.dp,
                     ),
                 modifier = Modifier.nestedScroll(state.preUpPostDownNestedScrollConnection),
             ) {
@@ -880,8 +897,17 @@ fun Queue(
             pluralStringResource(R.plurals.n_song, queueWindows.size, queueWindows.size) +
                 " \u2022 " + makeTimeString(queueLength * 1000L)
 
-        Column(
-            modifier =
+        val headerModifier =
+            if (apple) {
+                Modifier
+                    .onSizeChanged { headerHeightPx = it.height }
+                    .fillMaxWidth()
+                    .queueFlatGlass(queueHaze, pureBlack)
+                    .windowInsetsPadding(
+                        WindowInsets.systemBars
+                            .only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
+                    ).padding(bottom = 4.dp)
+            } else {
                 Modifier
                     .onSizeChanged { headerHeightPx = it.height }
                     .windowInsetsPadding(
@@ -890,11 +916,34 @@ fun Queue(
                     ).padding(horizontal = QueueSideMargin, vertical = 8.dp)
                     .fillMaxWidth()
                     .queueGlass(queueHaze, floatingShape, pureBlack)
-                    .clickable(
-                        indication = null,
-                        interactionSource = remember { MutableInteractionSource() },
-                    ) { },
+            }
+
+        Column(
+            modifier =
+                headerModifier.clickable(
+                    indication = null,
+                    interactionSource = remember { MutableInteractionSource() },
+                ) { },
         ) {
+            if (apple) {
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier =
+                        Modifier
+                            .align(Alignment.CenterHorizontally)
+                            .clip(CircleShape)
+                            .clickable { state.collapseSoft() }
+                            .padding(horizontal = 28.dp, vertical = 8.dp),
+                ) {
+                    Box(
+                        modifier =
+                            Modifier
+                                .size(width = 36.dp, height = 5.dp)
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f)),
+                    )
+                }
+            }
             QueueNowPlayingRow(
                 mediaMetadata = mediaMetadata,
                 showMenu = !isListenTogetherGuest,
@@ -920,11 +969,11 @@ fun Queue(
             )
 
             Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(if (apple) 10.dp else 8.dp),
                 modifier =
                     Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                        .padding(horizontal = 16.dp, vertical = if (apple) 12.dp else 10.dp),
             ) {
                 QueueActionButton(
                     active = shuffleModeEnabled,
@@ -1043,8 +1092,8 @@ fun Queue(
             ) {
                 Text(
                     text = queueTitle?.takeIf { it.isNotBlank() } ?: queueLabel,
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold,
+                    style = if (apple) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleSmall,
+                    fontWeight = if (apple) FontWeight.Normal else FontWeight.Bold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
@@ -1138,42 +1187,44 @@ fun Queue(
             }
         }
 
-        Box(
-            modifier =
-                Modifier
-                    .align(Alignment.BottomCenter)
-                    .windowInsetsPadding(
-                        WindowInsets.systemBars
-                            .only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal),
-                    ).padding(vertical = QueueFloatingGap),
-        ) {
-            val collapseInteraction = remember { MutableInteractionSource() }
-            val collapsePressed by collapseInteraction.collectIsPressedAsState()
-            val collapseScale =
-                animateFloatAsState(
-                    targetValue = if (collapsePressed) 0.92f else 1f,
-                    animationSpec = spring(stiffness = Spring.StiffnessMedium),
-                    label = "queueCollapsePress",
-                )
+        if (!apple) {
             Box(
-                contentAlignment = Alignment.Center,
                 modifier =
                     Modifier
-                        .size(width = 96.dp, height = QueueFooterHeight)
-                        .graphicsLayer {
-                            scaleX = collapseScale.value
-                            scaleY = collapseScale.value
-                        }.queueGlass(queueHaze, CircleShape, pureBlack)
-                        .clickable(
-                            interactionSource = collapseInteraction,
-                            indication = LocalIndication.current,
-                        ) { state.collapseSoft() },
+                        .align(Alignment.BottomCenter)
+                        .windowInsetsPadding(
+                            WindowInsets.systemBars
+                                .only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal),
+                        ).padding(vertical = QueueFloatingGap),
             ) {
-                Icon(
-                    painter = painterResource(R.drawable.expand_more),
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f),
-                )
+                val collapseInteraction = remember { MutableInteractionSource() }
+                val collapsePressed by collapseInteraction.collectIsPressedAsState()
+                val collapseScale =
+                    animateFloatAsState(
+                        targetValue = if (collapsePressed) 0.92f else 1f,
+                        animationSpec = spring(stiffness = Spring.StiffnessMedium),
+                        label = "queueCollapsePress",
+                    )
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier =
+                        Modifier
+                            .size(width = 96.dp, height = QueueFooterHeight)
+                            .graphicsLayer {
+                                scaleX = collapseScale.value
+                                scaleY = collapseScale.value
+                            }.queueGlass(queueHaze, CircleShape, pureBlack)
+                            .clickable(
+                                interactionSource = collapseInteraction,
+                                indication = LocalIndication.current,
+                            ) { state.collapseSoft() },
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.expand_more),
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f),
+                    )
+                }
             }
         }
 
@@ -1318,6 +1369,37 @@ internal fun Modifier.queueGlass(
         .border(1.dp, stroke, shape)
 }
 
+/** Edge-to-edge frosted header for Apple Music style: blurs the list under it and ends in a hairline. */
+@OptIn(ExperimentalHazeMaterialsApi::class)
+@Composable
+private fun Modifier.queueFlatGlass(
+    hazeState: HazeState,
+    pureBlack: Boolean,
+): Modifier {
+    val colors = MaterialTheme.colorScheme
+    val pink = LocalPinkLilyTheme.current
+    val isDark = colors.surface.luminance() < 0.5f
+    val style =
+        when {
+            pureBlack -> pureBlackHazeStyle()
+            pink -> pinkLilyHazeStyle()
+            else -> HazeMaterials.ultraThin()
+        }
+    val tint =
+        when {
+            pureBlack || pink -> Color.Transparent
+            isDark -> Color.Black.copy(alpha = 0.18f)
+            else -> Color.White.copy(alpha = 0.28f)
+        }
+    val hairline = colors.onSurface.copy(alpha = 0.08f)
+    return this
+        .hazeEffect(state = hazeState, style = style)
+        .background(tint)
+        .drawBehind {
+            drawLine(hairline, Offset(0f, size.height), Offset(size.width, size.height), strokeWidth = 1.dp.toPx())
+        }
+}
+
 /** Staggered fade and rise for rows when the queue sheet opens; rows composed later by scrolling stay still. */
 @Composable
 private fun Modifier.queueEnter(
@@ -1359,6 +1441,7 @@ private fun QueueNowPlayingRow(
     val colors = MaterialTheme.colorScheme
     val apple = LocalInterfaceAppleMusic.current
     val andText = stringResource(R.string.and)
+    val coverShape = artworkShape()
     AnimatedContent(
         targetState = mediaMetadata,
         contentKey = { it?.id },
@@ -1377,10 +1460,13 @@ private fun QueueNowPlayingRow(
                 modifier =
                     Modifier
                         .fillMaxWidth()
-                        .padding(start = 8.dp, end = 4.dp, top = 12.dp)
-                        .clip(RoundedCornerShape(16.dp))
+                        .padding(
+                            start = if (apple) 16.dp else 8.dp,
+                            end = if (apple) 12.dp else 4.dp,
+                            top = if (apple) 4.dp else 12.dp,
+                        ).clip(RoundedCornerShape(16.dp))
                         .clickable(onClick = onClick)
-                        .padding(start = 8.dp, top = 4.dp, bottom = 4.dp),
+                        .padding(start = if (apple) 0.dp else 8.dp, top = 4.dp, bottom = 4.dp),
             ) {
                 ItemThumbnail(
                     thumbnailUrl = metadata.thumbnailUrl,
@@ -1388,8 +1474,8 @@ private fun QueueNowPlayingRow(
                     isSelected = false,
                     isActive = false,
                     isPlaying = false,
-                    shape = artworkShape(),
-                    modifier = Modifier.size(48.dp),
+                    shape = coverShape,
+                    modifier = Modifier.size(if (apple) 44.dp else 48.dp),
                 )
                 Column(
                     modifier =
@@ -1400,7 +1486,7 @@ private fun QueueNowPlayingRow(
                     Text(
                         text = metadata.title,
                         style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
+                        fontWeight = if (apple) FontWeight.Normal else FontWeight.SemiBold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -1416,12 +1502,31 @@ private fun QueueNowPlayingRow(
                     }
                 }
                 if (showMenu) {
-                    IconButton(onClick = { onMenu(metadata) }) {
-                        Icon(
-                            painter = painterResource(R.drawable.more_vert),
-                            contentDescription = null,
-                            tint = colors.onSurfaceVariant,
-                        )
+                    if (apple) {
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier =
+                                Modifier
+                                    .size(36.dp)
+                                    .clip(CircleShape)
+                                    .background(colors.primary.copy(alpha = 0.22f))
+                                    .clickable { onMenu(metadata) },
+                        ) {
+                            Icon(
+                                painter = painterResource(R.drawable.more_vert),
+                                contentDescription = null,
+                                tint = colors.onSurface,
+                                modifier = Modifier.size(20.dp),
+                            )
+                        }
+                    } else {
+                        IconButton(onClick = { onMenu(metadata) }) {
+                            Icon(
+                                painter = painterResource(R.drawable.more_vert),
+                                contentDescription = null,
+                                tint = colors.onSurfaceVariant,
+                            )
+                        }
                     }
                 }
             }
@@ -1443,12 +1548,12 @@ private fun QueueActionButton(
 ) {
     val colors = MaterialTheme.colorScheme
     val apple = LocalInterfaceAppleMusic.current
-    val shape = if (apple) RoundedCornerShape(14.dp) else CircleShape
+    val shape = if (apple) RoundedCornerShape(12.dp) else CircleShape
     val container by animateColorAsState(
         targetValue =
             when {
-                !active -> if (apple) colors.onSurface.copy(alpha = 0.08f) else colors.surfaceContainerHighest.copy(alpha = 0.7f)
-                apple -> colors.onSurface.copy(alpha = 0.22f)
+                !active -> if (apple) colors.primary.copy(alpha = 0.16f) else colors.surfaceContainerHighest.copy(alpha = 0.7f)
+                apple -> colors.primary.copy(alpha = 0.38f)
                 else -> colors.primaryContainer
             },
         label = "queueActionContainer",
@@ -1458,7 +1563,7 @@ private fun QueueActionButton(
             when {
                 !enabled -> colors.onSurface.copy(alpha = 0.3f)
                 active -> if (apple) colors.onSurface else colors.onPrimaryContainer
-                else -> if (apple) colors.onSurface.copy(alpha = 0.75f) else colors.onSurfaceVariant
+                else -> if (apple) colors.onSurface.copy(alpha = 0.9f) else colors.onSurfaceVariant
             },
         label = "queueActionTint",
     )
@@ -1485,7 +1590,7 @@ private fun QueueActionButton(
         verticalAlignment = Alignment.CenterVertically,
         modifier =
             modifier
-                .height(44.dp)
+                .height(if (apple) 52.dp else 44.dp)
                 .graphicsLayer {
                     val scale = press.value * pop.value
                     scaleX = scale
@@ -1543,11 +1648,13 @@ private fun QueueSongRow(
     val andText = stringResource(R.string.and)
     val subtitle =
         buildAnnotatedString {
+            val artists = mediaMetadata.artists.joinToArtistString(" $andText ") { it.name }
             val base =
-                joinByBullet(
-                    mediaMetadata.artists.joinToArtistString(" $andText ") { it.name },
-                    makeTimeString(mediaMetadata.duration * 1000L),
-                )
+                if (apple) {
+                    artists
+                } else {
+                    joinByBullet(artists, makeTimeString(mediaMetadata.duration * 1000L))
+                }
             append(base)
             if (mediaMetadata.suggestedBy != null && base.isNotEmpty()) {
                 append(" \u2022 ")
@@ -1560,12 +1667,12 @@ private fun QueueSongRow(
         modifier =
             Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 2.dp)
+                .padding(horizontal = 12.dp, vertical = if (apple) 1.dp else 2.dp)
                 .shadow(elevation, shape)
                 .clip(shape)
                 .background(background)
                 .then(modifier)
-                .padding(horizontal = 10.dp, vertical = if (apple) 6.dp else 8.dp),
+                .padding(horizontal = 10.dp, vertical = if (apple) 5.dp else 8.dp),
     ) {
         ItemThumbnail(
             thumbnailUrl = mediaMetadata.thumbnailUrl,
@@ -1586,7 +1693,7 @@ private fun QueueSongRow(
                 text = mediaMetadata.title,
                 style = MaterialTheme.typography.bodyLarge,
                 color = titleColor,
-                fontWeight = if (isActive) FontWeight.Bold else FontWeight.SemiBold,
+                fontWeight = if (apple) (if (isActive) FontWeight.Medium else FontWeight.Normal) else if (isActive) FontWeight.Bold else FontWeight.SemiBold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
