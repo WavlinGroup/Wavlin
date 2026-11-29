@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -122,11 +123,21 @@ fun NavigationTitle(
         onPlayAllClick?.let { playAllClick ->
             OutlinedButton(
                 onClick = playAllClick,
-                shape = if (appleMusic) RoundedCornerShape(percent = 50) else RoundedCornerShape(12.dp),
-                border = BorderStroke(if (appleMusic) 0.dp else 1.dp, MaterialTheme.colorScheme.primary.copy(alpha = if (appleMusic) 0f else 0.5f)),
-                colors = ButtonDefaults.outlinedButtonColors(
-                    contentColor = MaterialTheme.colorScheme.primary
+                shape = if (appleMusic || wavlinLayout) RoundedCornerShape(percent = 50) else RoundedCornerShape(12.dp),
+                border = BorderStroke(
+                    if (appleMusic || wavlinLayout) 0.dp else 1.dp,
+                    MaterialTheme.colorScheme.primary.copy(alpha = if (appleMusic || wavlinLayout) 0f else 0.5f),
                 ),
+                colors = if (wavlinLayout && !pinkLily) {
+                    ButtonDefaults.outlinedButtonColors(
+                        containerColor = MaterialTheme.colorScheme.primaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    )
+                } else {
+                    ButtonDefaults.outlinedButtonColors(
+                        contentColor = MaterialTheme.colorScheme.primary
+                    )
+                },
                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 2.dp),
                 modifier = Modifier
                     .height(if (wavlinLayout) 32.dp else 24.dp)
@@ -139,11 +150,24 @@ fun NavigationTitle(
         }
 
         if (onClick != null) {
-            Icon(
-                painter = painterResource(if (pinkLily || appleMusic) R.drawable.navigate_next else R.drawable.arrow_forward),
-                contentDescription = null,
-                tint = if (pinkLily) PinkInk else if (appleMusic) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary
-            )
+            val chevron = @Composable {
+                Icon(
+                    painter = painterResource(if (pinkLily || appleMusic || wavlinLayout) R.drawable.navigate_next else R.drawable.arrow_forward),
+                    contentDescription = null,
+                    tint = if (pinkLily) PinkInk else if (appleMusic || wavlinLayout) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary
+                )
+            }
+            if (wavlinLayout && !pinkLily) {
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .size(32.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+                ) { chevron() }
+            } else {
+                chevron()
+            }
         }
     }
 }
