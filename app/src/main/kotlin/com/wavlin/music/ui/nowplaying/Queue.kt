@@ -163,6 +163,23 @@ import androidx.compose.runtime.derivedStateOf
 import com.wavlin.music.core.config.SleepTimerFadeOutKey
 import com.wavlin.music.core.config.SleepTimerStopAfterCurrentSongKey
 import androidx.compose.material3.Button
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 
 
 @SuppressLint("UnrememberedMutableState")
@@ -197,6 +214,7 @@ fun Queue(
     val playerConnection = LocalPlayerConnection.current ?: return
     val isPlaying by playerConnection.isEffectivelyPlaying.collectAsStateWithLifecycle()
     val repeatMode by playerConnection.repeatMode.collectAsStateWithLifecycle()
+    val shuffleModeEnabled by playerConnection.shuffleModeEnabled.collectAsStateWithLifecycle()
 
     val currentWindowIndex by playerConnection.currentWindowIndex.collectAsStateWithLifecycle()
     val mediaMetadata by playerConnection.mediaMetadata.collectAsStateWithLifecycle()
@@ -417,6 +435,27 @@ fun Queue(
         val lazyListState = rememberLazyListState()
         var dragInfo by remember { mutableStateOf<Pair<Int, Int>?>(null) }
 
+        val density = LocalDensity.current
+        var headerHeightPx by remember { mutableIntStateOf(0) }
+        val headerHeight =
+            if (headerHeightPx > 0) {
+                with(density) { headerHeightPx.toDp() }
+            } else {
+                WindowInsets.systemBars.asPaddingValues().calculateTopPadding() + QueueHeaderEstimate
+            }
+        val bottomInset = WindowInsets.systemBars.asPaddingValues().calculateBottomPadding()
+
+        var entranceTrigger by remember { mutableIntStateOf(0) }
+        var entranceActive by remember { mutableStateOf(false) }
+        LaunchedEffect(state.isCollapsed) {
+            if (!state.isCollapsed) {
+                entranceTrigger++
+                entranceActive = true
+                delay(QueueEntranceWindowMs)
+                entranceActive = false
+            }
+        }
+
         val currentPlayingUid =
             remember(currentWindowIndex, queueWindows) {
                 if (currentWindowIndex in queueWindows.indices) {
@@ -484,9 +523,15 @@ fun Queue(
             }
         }
 
+        var initialScrollDone by remember { mutableStateOf(false) }
         LaunchedEffect(mutableQueueWindows, currentWindowIndex) {
             if (currentWindowIndex != -1) {
-                lazyListState.scrollToItem(currentWindowIndex)
+                if (initialScrollDone && !state.isCollapsed) {
+                    lazyListState.animateScrollToItem(currentWindowIndex)
+                } else {
+                    lazyListState.scrollToItem(currentWindowIndex)
+                }
+                initialScrollDone = true
             }
         }
 
@@ -500,22 +545,14 @@ fun Queue(
             LazyColumn(
                 state = lazyListState,
                 contentPadding =
-                    WindowInsets.systemBars
-                        .add(
-                            WindowInsets(
-                                top = QueueHeaderHeight + 24.dp,
-                                bottom = QueueFooterHeight + 24.dp,
-                            ),
-                        ).asPaddingValues(),
+                    PaddingValues(
+                        top = headerHeight + 4.dp,
+                        bottom = bottomInset + QueueFooterHeight + QueueFloatingGap + 16.dp,
+                    ),
                 modifier = Modifier.nestedScroll(state.preUpPostDownNestedScrollConnection),
             ) {
                 item(key = "queue_top_spacer") {
-                    Spacer(
-                        modifier =
-                            Modifier
-                                .animateContentSize()
-                                .height(if (inSelectMode) 48.dp else 0.dp),
-                    )
+                    Spacer(modifier = Modifier.height(0.dp))
                 }
 
                 itemsIndexed(
@@ -525,9 +562,27 @@ fun Queue(
                     ReorderableItem(
                         state = reorderableState,
                         key = window.uid.hashCode(),
-                    ) {
+                    ) { isDragging ->
                         val currentItem by rememberUpdatedState(window)
                         val isActive = window.uid == currentPlayingUid
+                        val rowShape = queueRowShape()
+                        val rowInteraction = remember { MutableInteractionSource() }
+                        val rowPressed by rowInteraction.collectIsPressedAsState()
+                        val pressScale =
+                            animateFloatAsState(
+                                targetValue = if (rowPressed && !isDragging) 0.97f else 1f,
+                                animationSpec = spring(stiffness = Spring.StiffnessMedium),
+                                label = "queueRowPress",
+                            )
+                        val dragScale =
+                            animateFloatAsState(
+                                targetValue = if (isDragging) 1.03f else 1f,
+                                animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
+                                label = "queueRowDrag",
+                            )
+                        LaunchedEffect(isDragging) {
+                            if (isDragging) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        }
                         val dismissBoxState =
                             rememberSwipeToDismissBoxState(
                                 positionalThreshold = { totalDistance -> totalDistance },
@@ -580,13 +635,25 @@ fun Queue(
                         val content: @Composable () -> Unit = {
                             Row(
                                 horizontalArrangement = Arrangement.Center,
-                                modifier = Modifier.animateItem(),
+                                modifier =
+                                    Modifier
+                                        .animateItem()
+                                        .queueEnter(
+                                            trigger = entranceTrigger,
+                                            active = entranceActive,
+                                            order = { index - lazyListState.firstVisibleItemIndex },
+                                        ).graphicsLayer {
+                                            val scale = pressScale.value * dragScale.value
+                                            scaleX = scale
+                                            scaleY = scale
+                                        },
                             ) {
                                 QueueSongRow(
                                     mediaMetadata = window.mediaItem.metadata!!,
                                     isSelected = false,
                                     isActive = isActive,
                                     isPlaying = isPlaying && isActive,
+                                    isDragging = isDragging,
                                     trailingContent = {
                                         if (inSelectMode) {
                                             Checkbox(
@@ -638,6 +705,8 @@ fun Queue(
                                         Modifier
                                             .fillMaxWidth()
                                             .combinedClickable(
+                                                interactionSource = rowInteraction,
+                                                indication = LocalIndication.current,
                                                 onClick = {
                                                     if (inSelectMode) {
                                                         onCheckedChange(window.mediaItem.mediaId !in selection)
@@ -685,7 +754,35 @@ fun Queue(
                         } else {
                             SwipeToDismissBox(
                                 state = dismissBoxState,
-                                backgroundContent = {},
+                                backgroundContent = {
+                                    val direction = dismissBoxState.dismissDirection
+                                    val fade by animateFloatAsState(
+                                        targetValue = if (direction != SwipeToDismissBoxValue.Settled) 1f else 0f,
+                                        animationSpec = tween(150),
+                                        label = "queueSwipeFade",
+                                    )
+                                    Box(
+                                        contentAlignment =
+                                            if (direction == SwipeToDismissBoxValue.StartToEnd) {
+                                                Alignment.CenterStart
+                                            } else {
+                                                Alignment.CenterEnd
+                                            },
+                                        modifier =
+                                            Modifier
+                                                .fillMaxSize()
+                                                .padding(horizontal = 12.dp, vertical = 2.dp)
+                                                .clip(rowShape)
+                                                .background(MaterialTheme.colorScheme.errorContainer.copy(alpha = fade))
+                                                .padding(horizontal = 24.dp),
+                                    ) {
+                                        Icon(
+                                            painter = painterResource(R.drawable.delete),
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.onErrorContainer.copy(alpha = fade),
+                                        )
+                                    }
+                                },
                             ) {
                                 content()
                             }
@@ -778,10 +875,15 @@ fun Queue(
         }
 
         val floatingShape = RoundedCornerShape(if (com.wavlin.music.ui.style.LocalWavlinLayout.current) 22.dp else if (LocalInterfaceAppleMusic.current) 24.dp else 28.dp)
+        val queueLabel = stringResource(R.string.queue)
+        val queueSummary =
+            pluralStringResource(R.plurals.n_song, queueWindows.size, queueWindows.size) +
+                " \u2022 " + makeTimeString(queueLength * 1000L)
 
         Column(
             modifier =
                 Modifier
+                    .onSizeChanged { headerHeightPx = it.height }
                     .windowInsetsPadding(
                         WindowInsets.systemBars
                             .only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
@@ -793,38 +895,174 @@ fun Queue(
                         interactionSource = remember { MutableInteractionSource() },
                     ) { },
         ) {
+            QueueNowPlayingRow(
+                mediaMetadata = mediaMetadata,
+                showMenu = !isListenTogetherGuest,
+                onClick = {
+                    if (currentWindowIndex != -1) {
+                        coroutineScope.launch { lazyListState.animateScrollToItem(currentWindowIndex) }
+                    }
+                },
+                onMenu = { current ->
+                    menuState.show {
+                        QueueMenu(
+                            mediaMetadata = current,
+                            playerBottomSheetState = playerBottomSheetState,
+                            onShowDetailsDialog = {
+                                bottomSheetPageState.show {
+                                    ShowMediaInfo(current.id)
+                                }
+                            },
+                            onDismiss = menuState::dismiss,
+                        )
+                    }
+                },
+            )
+
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 10.dp),
+            ) {
+                QueueActionButton(
+                    active = shuffleModeEnabled,
+                    enabled = !isListenTogetherGuest,
+                    modifier = Modifier.weight(1f),
+                    onClick = {
+                        coroutineScope
+                            .launch {
+                                lazyListState.animateScrollToItem(
+                                    if (playerConnection.player.shuffleModeEnabled) playerConnection.player.currentMediaItemIndex else 0,
+                                )
+                            }.invokeOnCompletion {
+                                playerConnection.player.shuffleModeEnabled =
+                                    !playerConnection.player.shuffleModeEnabled
+                            }
+                    },
+                ) { tint ->
+                    Icon(
+                        painter = painterResource(R.drawable.shuffle),
+                        contentDescription = null,
+                        tint = tint,
+                        modifier = Modifier.size(22.dp),
+                    )
+                }
+
+                QueueActionButton(
+                    active = repeatMode != Player.REPEAT_MODE_OFF,
+                    enabled = !isListenTogetherGuest,
+                    modifier = Modifier.weight(1f),
+                    onClick = playerConnection.player::toggleRepeatMode,
+                ) { tint ->
+                    AnimatedContent(
+                        targetState = repeatMode,
+                        transitionSpec = {
+                            (scaleIn(initialScale = 0.6f) + fadeIn()) togetherWith (scaleOut(targetScale = 0.6f) + fadeOut())
+                        },
+                        label = "queueRepeatIcon",
+                    ) { mode ->
+                        Icon(
+                            painter =
+                                painterResource(
+                                    if (mode == Player.REPEAT_MODE_ONE) R.drawable.repeat_one else R.drawable.repeat,
+                                ),
+                            contentDescription = null,
+                            tint = tint,
+                            modifier = Modifier.size(22.dp),
+                        )
+                    }
+                }
+
+                QueueActionButton(
+                    active = !locked,
+                    enabled = true,
+                    modifier = Modifier.weight(1f),
+                    onClick = { locked = !locked },
+                ) { tint ->
+                    AnimatedContent(
+                        targetState = locked,
+                        transitionSpec = {
+                            (scaleIn(initialScale = 0.6f) + fadeIn()) togetherWith (scaleOut(targetScale = 0.6f) + fadeOut())
+                        },
+                        label = "queueLockIcon",
+                    ) { isLocked ->
+                        Icon(
+                            painter = painterResource(if (isLocked) R.drawable.lock else R.drawable.lock_open),
+                            contentDescription = null,
+                            tint = tint,
+                            modifier = Modifier.size(22.dp),
+                        )
+                    }
+                }
+
+                QueueActionButton(
+                    active = sleepTimerEnabled,
+                    enabled = !isListenTogetherGuest,
+                    modifier = Modifier.weight(1f),
+                    onClick = {
+                        if (!isListenTogetherGuest) {
+                            com.wavlin.music.ui.kit.SleepTimerOverlayRequest.requested = true
+                        }
+                    },
+                ) { tint ->
+                    AnimatedContent(
+                        targetState = sleepTimerEnabled,
+                        transitionSpec = {
+                            (scaleIn(initialScale = 0.6f) + fadeIn()) togetherWith (scaleOut(targetScale = 0.6f) + fadeOut())
+                        },
+                        label = "queueSleepTimer",
+                    ) { timerOn ->
+                        if (timerOn) {
+                            Text(
+                                text = makeTimeString(sleepTimerTimeLeft),
+                                color = tint,
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                            )
+                        } else {
+                            Icon(
+                                painter = painterResource(R.drawable.bedtime),
+                                contentDescription = null,
+                                tint = tint,
+                                modifier = Modifier.size(22.dp),
+                            )
+                        }
+                    }
+                }
+            }
+
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier =
                     Modifier
-                        .height(QueueHeaderHeight)
-                        .padding(start = 20.dp, end = 12.dp),
+                        .fillMaxWidth()
+                        .padding(start = 20.dp, end = 20.dp, bottom = 12.dp),
             ) {
-                Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = queueTitle?.takeIf { it.isNotBlank() } ?: queueLabel,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                Spacer(Modifier.width(12.dp))
+                AnimatedContent(
+                    targetState = queueSummary,
+                    transitionSpec = {
+                        (slideInVertically { it / 2 } + fadeIn()) togetherWith (slideOutVertically { -it / 2 } + fadeOut())
+                    },
+                    label = "queueSummary",
+                ) { summary ->
                     Text(
-                        text = queueTitle.orEmpty(),
-                        style = if (com.wavlin.music.ui.style.LocalWavlinLayout.current) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Text(
-                        text =
-                            pluralStringResource(R.plurals.n_song, queueWindows.size, queueWindows.size) +
-                                " \u2022 " + makeTimeString(queueLength * 1000L),
-                        style = MaterialTheme.typography.bodyMedium,
+                        text = summary,
+                        style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
                     )
-                }
-
-                AnimatedVisibility(
-                    visible = !inSelectMode,
-                    enter = fadeIn(),
-                    exit = fadeOut(),
-                ) {
-                    QueueLockButton(locked = locked, onClick = { locked = !locked })
                 }
             }
 
@@ -900,8 +1138,6 @@ fun Queue(
             }
         }
 
-        val shuffleModeEnabled by playerConnection.shuffleModeEnabled.collectAsStateWithLifecycle()
-
         Box(
             modifier =
                 Modifier
@@ -909,61 +1145,34 @@ fun Queue(
                     .windowInsetsPadding(
                         WindowInsets.systemBars
                             .only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal),
-                    ).padding(horizontal = 28.dp, vertical = QueueFloatingGap),
+                    ).padding(vertical = QueueFloatingGap),
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
+            val collapseInteraction = remember { MutableInteractionSource() }
+            val collapsePressed by collapseInteraction.collectIsPressedAsState()
+            val collapseScale =
+                animateFloatAsState(
+                    targetValue = if (collapsePressed) 0.92f else 1f,
+                    animationSpec = spring(stiffness = Spring.StiffnessMedium),
+                    label = "queueCollapsePress",
+                )
+            Box(
+                contentAlignment = Alignment.Center,
                 modifier =
                     Modifier
-                        .align(Alignment.Center)
-                        .widthIn(max = 360.dp)
-                        .fillMaxWidth()
-                        .height(QueueFooterHeight)
-                        .queueGlass(queueHaze, CircleShape, pureBlack)
-                        .padding(horizontal = 6.dp),
+                        .size(width = 96.dp, height = QueueFooterHeight)
+                        .graphicsLayer {
+                            scaleX = collapseScale.value
+                            scaleY = collapseScale.value
+                        }.queueGlass(queueHaze, CircleShape, pureBlack)
+                        .clickable(
+                            interactionSource = collapseInteraction,
+                            indication = LocalIndication.current,
+                        ) { state.collapseSoft() },
             ) {
-                QueueControlButton(
-                    iconRes = R.drawable.shuffle,
-                    active = shuffleModeEnabled,
-                    enabled = !isListenTogetherGuest,
-                    onClick = {
-                        coroutineScope
-                            .launch {
-                                lazyListState.animateScrollToItem(
-                                    if (playerConnection.player.shuffleModeEnabled) playerConnection.player.currentMediaItemIndex else 0,
-                                )
-                            }.invokeOnCompletion {
-                                playerConnection.player.shuffleModeEnabled =
-                                    !playerConnection.player.shuffleModeEnabled
-                            }
-                    },
-                )
-
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier =
-                        Modifier
-                            .weight(1f)
-                            .fillMaxHeight()
-                            .clip(CircleShape)
-                            .clickable { state.collapseSoft() },
-                ) {
-                    Icon(
-                        painter = painterResource(R.drawable.expand_more),
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f),
-                    )
-                }
-
-                QueueControlButton(
-                    iconRes =
-                        when (repeatMode) {
-                            Player.REPEAT_MODE_ONE -> R.drawable.repeat_one
-                            else -> R.drawable.repeat
-                        },
-                    active = repeatMode != Player.REPEAT_MODE_OFF,
-                    enabled = !isListenTogetherGuest,
-                    onClick = playerConnection.player::toggleRepeatMode,
+                Icon(
+                    painter = painterResource(R.drawable.expand_more),
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f),
                 )
             }
         }
@@ -1062,10 +1271,11 @@ fun PlayerQueueButton(
     }
 }
 
-private val QueueHeaderHeight = 68.dp
-private val QueueFooterHeight = 56.dp
+private val QueueHeaderEstimate = 188.dp
+private val QueueFooterHeight = 48.dp
 private val QueueFloatingGap = 12.dp
 private val QueueSideMargin = 12.dp
+private const val QueueEntranceWindowMs = 900L
 
 /**
  * Frosted glass surface for the queue's floating header and controls. It blurs the scrolling list underneath
@@ -1108,69 +1318,195 @@ internal fun Modifier.queueGlass(
         .border(1.dp, stroke, shape)
 }
 
-/** Round header button that toggles queue editing; it is tinted while the queue is unlocked. */
+/** Staggered fade and rise for rows when the queue sheet opens; rows composed later by scrolling stay still. */
 @Composable
-private fun QueueLockButton(
-    locked: Boolean,
-    onClick: () -> Unit,
-) {
-    val colors = MaterialTheme.colorScheme
-    val background by animateColorAsState(
-        targetValue = if (locked) colors.onSurface.copy(alpha = 0.10f) else colors.primary.copy(alpha = 0.28f),
-        label = "queueLockBackground",
-    )
-    Box(
-        contentAlignment = Alignment.Center,
-        modifier =
-            Modifier
-                .size(44.dp)
-                .clip(CircleShape)
-                .background(background)
-                .clickable(onClick = onClick),
-    ) {
-        Icon(
-            painter = painterResource(if (locked) R.drawable.lock else R.drawable.lock_open),
-            contentDescription = null,
-            tint = if (locked) colors.onSurface else colors.primary,
-            modifier = Modifier.size(22.dp),
-        )
+private fun Modifier.queueEnter(
+    trigger: Int,
+    active: Boolean,
+    order: () -> Int,
+): Modifier {
+    val progress = remember { Animatable(if (active) 0f else 1f) }
+    LaunchedEffect(trigger) {
+        if (!active) return@LaunchedEffect
+        progress.snapTo(0f)
+        delay(order().coerceIn(0, 9) * 30L)
+        progress.animateTo(1f, spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessLow))
+    }
+    return graphicsLayer {
+        alpha = progress.value
+        translationY = (1f - progress.value) * 36.dp.toPx()
     }
 }
 
-/** Shuffle / repeat button for the control capsule; a soft filled circle marks the active state. */
 @Composable
-private fun QueueControlButton(
-    iconRes: Int,
+private fun queueRowShape(): RoundedCornerShape {
+    val apple = LocalInterfaceAppleMusic.current
+    val wavlin = com.wavlin.music.ui.style.LocalWavlinLayout.current
+    return RoundedCornerShape(if (apple || wavlin) 14.dp else 20.dp)
+}
+
+/**
+ * Currently playing song at the top of the queue header; tapping it scrolls the list to that song.
+ * The artist uses the accent color in Apple Music style and the muted variant in Material 3.
+ */
+@Composable
+private fun QueueNowPlayingRow(
+    mediaMetadata: MediaMetadata?,
+    showMenu: Boolean,
+    onClick: () -> Unit,
+    onMenu: (MediaMetadata) -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    val apple = LocalInterfaceAppleMusic.current
+    val andText = stringResource(R.string.and)
+    AnimatedContent(
+        targetState = mediaMetadata,
+        contentKey = { it?.id },
+        transitionSpec = {
+            (slideInVertically(tween(260)) { it / 4 } + fadeIn(tween(220))) togetherWith
+                (slideOutVertically(tween(200)) { -it / 4 } + fadeOut(tween(160)))
+        },
+        label = "queueNowPlaying",
+        modifier = Modifier.fillMaxWidth(),
+    ) { metadata ->
+        if (metadata == null) {
+            Spacer(Modifier.height(12.dp))
+        } else {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(start = 8.dp, end = 4.dp, top = 12.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .clickable(onClick = onClick)
+                        .padding(start = 8.dp, top = 4.dp, bottom = 4.dp),
+            ) {
+                ItemThumbnail(
+                    thumbnailUrl = metadata.thumbnailUrl,
+                    albumIndex = null,
+                    isSelected = false,
+                    isActive = false,
+                    isPlaying = false,
+                    shape = artworkShape(),
+                    modifier = Modifier.size(48.dp),
+                )
+                Column(
+                    modifier =
+                        Modifier
+                            .weight(1f)
+                            .padding(horizontal = 12.dp),
+                ) {
+                    Text(
+                        text = metadata.title,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (metadata.explicit) com.wavlin.music.ui.kit.Icon.Explicit()
+                        Text(
+                            text = metadata.artists.joinToArtistString(" $andText ") { it.name },
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = if (apple) colors.primary else colors.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+                if (showMenu) {
+                    IconButton(onClick = { onMenu(metadata) }) {
+                        Icon(
+                            painter = painterResource(R.drawable.more_vert),
+                            contentDescription = null,
+                            tint = colors.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Square-ish toggle in the queue header. Apple Music style uses a neutral translucent plate with rounded
+ * corners, Material 3 a pill that turns primary container when active. [content] receives the tint to use.
+ */
+@Composable
+private fun QueueActionButton(
     active: Boolean,
     enabled: Boolean,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    content: @Composable RowScope.(tint: Color) -> Unit,
 ) {
-    val onSurface = MaterialTheme.colorScheme.onSurface
-    val background by animateColorAsState(
-        targetValue = if (active && enabled) onSurface.copy(alpha = 0.16f) else Color.Transparent,
-        label = "queueControlBackground",
+    val colors = MaterialTheme.colorScheme
+    val apple = LocalInterfaceAppleMusic.current
+    val shape = if (apple) RoundedCornerShape(14.dp) else CircleShape
+    val container by animateColorAsState(
+        targetValue =
+            when {
+                !active -> if (apple) colors.onSurface.copy(alpha = 0.08f) else colors.surfaceContainerHighest.copy(alpha = 0.7f)
+                apple -> colors.onSurface.copy(alpha = 0.22f)
+                else -> colors.primaryContainer
+            },
+        label = "queueActionContainer",
     )
-    Box(
-        contentAlignment = Alignment.Center,
-        modifier =
-            Modifier
-                .size(44.dp)
-                .clip(CircleShape)
-                .background(background)
-                .clickable(enabled = enabled, onClick = onClick),
-    ) {
-        Icon(
-            painter = painterResource(iconRes),
-            contentDescription = null,
-            tint = onSurface.copy(alpha = if (!enabled) 0.3f else if (active) 1f else 0.6f),
-            modifier = Modifier.size(22.dp),
+    val tint by animateColorAsState(
+        targetValue =
+            when {
+                !enabled -> colors.onSurface.copy(alpha = 0.3f)
+                active -> if (apple) colors.onSurface else colors.onPrimaryContainer
+                else -> if (apple) colors.onSurface.copy(alpha = 0.75f) else colors.onSurfaceVariant
+            },
+        label = "queueActionTint",
+    )
+    val pop = remember { Animatable(1f) }
+    var firstComposition by remember { mutableStateOf(true) }
+    LaunchedEffect(active) {
+        if (firstComposition) {
+            firstComposition = false
+        } else {
+            pop.snapTo(0.82f)
+            pop.animateTo(1f, spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium))
+        }
+    }
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val press =
+        animateFloatAsState(
+            targetValue = if (pressed) 0.94f else 1f,
+            animationSpec = spring(stiffness = Spring.StiffnessMedium),
+            label = "queueActionPress",
         )
+    Row(
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
+        modifier =
+            modifier
+                .height(44.dp)
+                .graphicsLayer {
+                    val scale = press.value * pop.value
+                    scaleX = scale
+                    scaleY = scale
+                }.clip(shape)
+                .background(container)
+                .clickable(
+                    interactionSource = interaction,
+                    indication = LocalIndication.current,
+                    enabled = enabled,
+                    onClick = onClick,
+                ),
+    ) {
+        content(tint)
     }
 }
 
 /**
  * Rounded queue row. The playing song gets a soft highlight (neutral for Apple Music style, tonal for
  * Material 3); [modifier] is applied after the clip so clicks ripple inside the rounded shape.
+ * While [isDragging] the row lifts onto an elevated surface.
  */
 @Composable
 private fun QueueSongRow(
@@ -1179,18 +1515,31 @@ private fun QueueSongRow(
     isSelected: Boolean = false,
     isActive: Boolean = false,
     isPlaying: Boolean = false,
+    isDragging: Boolean = false,
     trailingContent: @Composable RowScope.() -> Unit = {},
 ) {
     val colors = MaterialTheme.colorScheme
     val apple = LocalInterfaceAppleMusic.current
     val wavlin = com.wavlin.music.ui.style.LocalWavlinLayout.current
-    val shape = RoundedCornerShape(if (apple || wavlin) 14.dp else 20.dp)
-    val background =
-        when {
-            isSelected -> colors.primary.copy(alpha = 0.18f)
-            isActive -> if (wavlin) colors.primary.copy(alpha = 0.10f) else if (apple) colors.onSurface.copy(alpha = 0.10f) else colors.secondaryContainer.copy(alpha = 0.85f)
-            else -> Color.Transparent
-        }
+    val shape = queueRowShape()
+    val background by animateColorAsState(
+        targetValue =
+            when {
+                isDragging -> colors.surfaceContainerHigh
+                isSelected -> colors.primary.copy(alpha = 0.18f)
+                isActive -> if (wavlin) colors.primary.copy(alpha = 0.10f) else if (apple) colors.onSurface.copy(alpha = 0.10f) else colors.secondaryContainer.copy(alpha = 0.85f)
+                else -> colors.onSurface.copy(alpha = 0f)
+            },
+        label = "queueRowBackground",
+    )
+    val titleColor by animateColorAsState(
+        targetValue = if (isActive) colors.primary else colors.onSurface,
+        label = "queueRowTitle",
+    )
+    val elevation by animateDpAsState(
+        targetValue = if (isDragging) 10.dp else 0.dp,
+        label = "queueRowElevation",
+    )
     val andText = stringResource(R.string.and)
     val subtitle =
         buildAnnotatedString {
@@ -1212,10 +1561,11 @@ private fun QueueSongRow(
             Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 12.dp, vertical = 2.dp)
+                .shadow(elevation, shape)
                 .clip(shape)
                 .background(background)
                 .then(modifier)
-                .padding(horizontal = 10.dp, vertical = 8.dp),
+                .padding(horizontal = 10.dp, vertical = if (apple) 6.dp else 8.dp),
     ) {
         ItemThumbnail(
             thumbnailUrl = mediaMetadata.thumbnailUrl,
@@ -1224,7 +1574,7 @@ private fun QueueSongRow(
             isActive = isActive,
             isPlaying = isPlaying,
             shape = artworkShape(),
-            modifier = Modifier.size(52.dp),
+            modifier = Modifier.size(if (apple) 46.dp else 52.dp),
         )
         Column(
             modifier =
@@ -1235,6 +1585,7 @@ private fun QueueSongRow(
             Text(
                 text = mediaMetadata.title,
                 style = MaterialTheme.typography.bodyLarge,
+                color = titleColor,
                 fontWeight = if (isActive) FontWeight.Bold else FontWeight.SemiBold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
