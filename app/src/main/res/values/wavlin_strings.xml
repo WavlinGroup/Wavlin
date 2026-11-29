@@ -1275,4 +1275,6 @@
     <string name="dynamic_island">Dynamic island</string>
     <string name="dynamic_island_desc">Show the playing song at the top while you use other apps</string>
     <string name="dynamic_island_permission">Allow Wavlin to display over other apps</string>
+    <string name="dynamic_island_permission_message">Turn on \"Display over other apps\" for Wavlin so the island can show.</string>
+    <string name="dynamic_island_allow">Allow</string>
 </resources>

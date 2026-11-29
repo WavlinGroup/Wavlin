@@ -5,6 +5,7 @@
 
 package com.wavlin.music.ui.pages.settings
 
+import androidx.compose.material3.AlertDialog
 import com.wavlin.music.core.config.DynamicIslandKey
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import android.provider.Settings
@@ -1109,18 +1110,37 @@ fun AppearanceSettings(
             overlayAllowed = Settings.canDrawOverlays(islandContext)
             onPauseOrDispose { }
         }
+        var showOverlayPrompt by rememberSaveable { mutableStateOf(false) }
         val setDynamicIsland: (Boolean) -> Unit = { enabled ->
             onDynamicIslandChange(enabled)
-            if (enabled && !Settings.canDrawOverlays(islandContext)) {
-                runCatching {
-                    islandContext.startActivity(
-                        Intent(
-                            Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                            Uri.parse("package:${islandContext.packageName}"),
-                        ),
-                    )
-                }
-            }
+            showOverlayPrompt = enabled && !Settings.canDrawOverlays(islandContext)
+        }
+        if (showOverlayPrompt) {
+            AlertDialog(
+                onDismissRequest = { showOverlayPrompt = false },
+                title = { Text(stringResource(R.string.dynamic_island_permission)) },
+                text = { Text(stringResource(R.string.dynamic_island_permission_message)) },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            showOverlayPrompt = false
+                            openOverlayPermission(islandContext)
+                        },
+                    ) {
+                        Text(stringResource(R.string.dynamic_island_allow))
+                    }
+                },
+                dismissButton = {
+                    TextButton(
+                        onClick = {
+                            showOverlayPrompt = false
+                            onDynamicIslandChange(false)
+                        },
+                    ) {
+                        Text(stringResource(android.R.string.cancel))
+                    }
+                },
+            )
         }
 
         Material3SettingsGroup(
@@ -1143,10 +1163,10 @@ fun AppearanceSettings(
                                 )
                             },
                             trailingContent = {
-                                Switch(checked = dynamicIsland, onCheckedChange = setDynamicIsland)
+                                // Reads as on only once the island can really be shown.
+                                Switch(checked = dynamicIsland && overlayAllowed, onCheckedChange = setDynamicIsland)
                             },
-                            // Tapping a switched-on row that still lacks the permission asks for it again.
-                            onClick = { setDynamicIsland(!dynamicIsland || !overlayAllowed) },
+                            onClick = { setDynamicIsland(!(dynamicIsland && overlayAllowed)) },
                         ),
                     )
                     add(
@@ -1991,4 +2011,18 @@ enum class LyricsPosition {
 enum class PlayerTextAlignment {
     SIDED,
     CENTER,
+}
+
+/** Opens the "Display over other apps" screen; some phones lack the per-app page, so fall back step by step. */
+private fun openOverlayPermission(context: Context) {
+    val packageUri = Uri.parse("package:${context.packageName}")
+    val intents =
+        listOf(
+            Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, packageUri),
+            Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION),
+            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, packageUri),
+        )
+    intents.any { intent ->
+        runCatching { context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess
+    }
 }
