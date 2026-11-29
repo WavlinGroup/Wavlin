@@ -1579,6 +1579,9 @@ fun HomeScreen(
                 contentPadding = LocalPlayerAwareWindowInsets.current.asPaddingValues(),
             ) {
                 if (wavlinHome && selectedChip == null) {
+                    scrollFxItem(scrollFx, key = "home_greeting", contentType = "greeting") {
+                        HomeGreeting(accountName = accountName)
+                    }
                     scrollFxItem(scrollFx, key = "home_actions", contentType = "actions") {
                         HomeActions(
                             onShuffle = shuffleAll,

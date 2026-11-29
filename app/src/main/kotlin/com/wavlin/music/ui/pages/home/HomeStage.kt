@@ -33,6 +33,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -346,6 +347,48 @@ fun HomePoster(
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.align(Alignment.BottomStart).padding(WavlinSpace.M),
         )
+    }
+}
+
+/** Big time-of-day greeting that opens the Wavlin Home page, with the account name under it. */
+@Composable
+fun HomeGreeting(
+    accountName: String?,
+    modifier: Modifier = Modifier,
+) {
+    val hour = remember { java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY) }
+    val greeting =
+        stringResource(
+            when {
+                hour in 5..11 -> R.string.account_good_morning
+                hour in 12..17 -> R.string.account_good_afternoon
+                else -> R.string.account_good_evening
+            },
+        )
+    val guest = stringResource(R.string.account_guest)
+    val name = accountName?.takeIf { it.isNotBlank() && it != guest }
+    Column(
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .padding(start = WavlinSpace.Gutter, end = WavlinSpace.Gutter, top = WavlinSpace.S, bottom = WavlinSpace.XS),
+    ) {
+        Text(
+            text = greeting,
+            style = MaterialTheme.typography.headlineLarge,
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        if (name != null) {
+            Text(
+                text = name,
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.primary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
     }
 }
 
