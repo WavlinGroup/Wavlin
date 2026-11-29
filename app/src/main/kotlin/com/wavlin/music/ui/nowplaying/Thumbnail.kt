@@ -562,6 +562,26 @@ private fun ThumbnailItem(
     var skipMultiplier by remember { mutableIntStateOf(1) }
     var lastTapTime by remember { mutableLongStateOf(0L) }
 
+    // Artwork settles back a little while paused. The short delay keeps buffering between songs from shrinking it.
+    val artworkPlaying by playerConnection.isEffectivelyPlaying.collectAsState()
+    var artworkResting by remember { mutableStateOf(false) }
+    LaunchedEffect(artworkPlaying) {
+        if (artworkPlaying) {
+            artworkResting = false
+        } else {
+            kotlinx.coroutines.delay(300)
+            artworkResting = true
+        }
+    }
+    val restScale = androidx.compose.animation.core.animateFloatAsState(
+        targetValue = if (artworkResting && item.mediaId == currentMediaId) 0.9f else 1f,
+        animationSpec = androidx.compose.animation.core.spring(
+            dampingRatio = 0.72f,
+            stiffness = androidx.compose.animation.core.Spring.StiffnessLow,
+        ),
+        label = "artworkRestScale",
+    )
+
     Box(
         modifier = modifier
             .then(
@@ -617,7 +637,12 @@ private fun ThumbnailItem(
         ) {
         val side = dimensions.thumbnailSize
         Box(
-            modifier = Modifier.size(side),
+            modifier = Modifier
+                .size(side)
+                .graphicsLayer {
+                    scaleX = restScale.value
+                    scaleY = restScale.value
+                },
             contentAlignment = Alignment.Center,
         ) {
         val morph = LocalPlayerMorph.current
