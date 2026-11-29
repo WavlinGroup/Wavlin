@@ -332,6 +332,7 @@ class MusicService :
     private val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
 
     private val binder = MusicBinder()
+    private var dynamicIsland: com.wavlin.music.ui.island.DynamicIslandOverlay? = null
 
     inner class MusicBinder : Binder() {
         val service: MusicService
@@ -1379,6 +1380,8 @@ class MusicService :
                 }
             }
         }
+
+        dynamicIsland = com.wavlin.music.ui.island.DynamicIslandOverlay(this, scope).also { it.start() }
     }
 
     private fun createExoPlayer(prefs: Preferences? = null): ExoPlayer {
@@ -4264,6 +4267,8 @@ class MusicService :
 
     override fun onDestroy() {
         isRunning = false
+        dynamicIsland?.stop()
+        dynamicIsland = null
         com.wavlin.music.sound.effects.dolby.DolbyAtmosManager.release()
         com.wavlin.music.sound.effects.dolby.DolbyAtmosV2Manager.release()
         com.wavlin.music.sound.effects.xiaomi.XiaomiSoundManager.release()

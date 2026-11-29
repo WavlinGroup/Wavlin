@@ -5,6 +5,10 @@
 
 package com.wavlin.music.ui.pages.settings
 
+import com.wavlin.music.core.config.DynamicIslandKey
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import android.provider.Settings
+import android.net.Uri
 import com.wavlin.music.core.config.InterfaceStyleKey
 import com.wavlin.music.core.config.WavlinDesignKey
 import com.wavlin.music.core.config.InterfaceStyle
@@ -1097,10 +1101,54 @@ fun AppearanceSettings(
                 defaultValue = false,
             )
 
+        val (dynamicIsland, onDynamicIslandChange) = rememberPreference(DynamicIslandKey, defaultValue = false)
+        val islandContext = LocalContext.current
+        var overlayAllowed by remember { mutableStateOf(Settings.canDrawOverlays(islandContext)) }
+        // Re-read when the user comes back from the system permission screen.
+        LifecycleResumeEffect(Unit) {
+            overlayAllowed = Settings.canDrawOverlays(islandContext)
+            onPauseOrDispose { }
+        }
+        val setDynamicIsland: (Boolean) -> Unit = { enabled ->
+            onDynamicIslandChange(enabled)
+            if (enabled && !Settings.canDrawOverlays(islandContext)) {
+                runCatching {
+                    islandContext.startActivity(
+                        Intent(
+                            Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                            Uri.parse("package:${islandContext.packageName}"),
+                        ),
+                    )
+                }
+            }
+        }
+
         Material3SettingsGroup(
             title = stringResource(id = R.string.mini_player),
             items =
                 buildList {
+                    add(
+                        Material3SettingsItem(
+                            icon = painterResource(R.drawable.fullscreen),
+                            title = { Text(stringResource(R.string.dynamic_island)) },
+                            description = {
+                                Text(
+                                    stringResource(
+                                        if (dynamicIsland && !overlayAllowed) {
+                                            R.string.dynamic_island_permission
+                                        } else {
+                                            R.string.dynamic_island_desc
+                                        },
+                                    ),
+                                )
+                            },
+                            trailingContent = {
+                                Switch(checked = dynamicIsland, onCheckedChange = setDynamicIsland)
+                            },
+                            // Tapping a switched-on row that still lacks the permission asks for it again.
+                            onClick = { setDynamicIsland(!dynamicIsland || !overlayAllowed) },
+                        ),
+                    )
                     add(
                         Material3SettingsItem(
                             icon = painterResource(R.drawable.gradient),
