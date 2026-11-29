@@ -24,7 +24,10 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.animateIntAsState
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
@@ -1847,6 +1850,20 @@ fun BottomSheetPlayer(
 
                             Spacer(modifier = Modifier.width(8.dp))
 
+                            val playCornerPercent by animateIntAsState(
+                                targetValue = if (wavlinPlayer && effectiveIsPlaying) 32 else 50,
+                                animationSpec = spring(dampingRatio = 0.62f, stiffness = Spring.StiffnessMediumLow),
+                                label = "playCorner",
+                            )
+                            val playShape = RoundedCornerShape(playCornerPercent)
+                            val playIconPop = remember { Animatable(1f) }
+                            LaunchedEffect(effectiveIsPlaying) {
+                                if (wavlinPlayer) {
+                                    playIconPop.snapTo(0.72f)
+                                    playIconPop.animateTo(1f, spring(dampingRatio = 0.42f, stiffness = Spring.StiffnessMedium))
+                                }
+                            }
+
                             FilledIconButton(
                                 onClick = {
                                     if (isListenTogetherGuest) {
@@ -1866,7 +1883,7 @@ fun BottomSheetPlayer(
                                         playerConnection.togglePlayPause()
                                     }
                                 },
-                                shape = RoundedCornerShape(50),
+                                shape = playShape,
                                 interactionSource = playPauseInteractionSource,
                                 colors =
                                     IconButtonDefaults.filledIconButtonColors(
@@ -1901,9 +1918,13 @@ fun BottomSheetPlayer(
                                                 if (effectiveIsPlaying) stringResource(R.string.pause) else stringResource(R.string.play)
                                             },
                                         modifier =
-                                            Modifier.size(
-                                                if (appleMusicPlayer) 64.dp else if (wavlinPlayer) 44.dp else 32.dp,
-                                            ),
+                                            Modifier
+                                                .size(
+                                                    if (appleMusicPlayer) 64.dp else if (wavlinPlayer) 44.dp else 32.dp,
+                                                ).graphicsLayer {
+                                                    scaleX = playIconPop.value
+                                                    scaleY = playIconPop.value
+                                                },
                                     )
                                     // Icon only: the large glyph says play or pause without a word beside it.
                                     if (appleMusicPlayer || wavlinPlayer) return@Row
