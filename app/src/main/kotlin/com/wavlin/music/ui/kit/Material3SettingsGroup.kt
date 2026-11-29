@@ -216,7 +216,6 @@ private fun AppleSettingsGroup(
                         base
                             .pageGlass(shape, tintAlpha = 0.12f, lens = false)
                             .clip(shape)
-                            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f))
                     } else if (wavlinLayout) {
                         base.wavlinGlassGroup(shape, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f))
                     } else {

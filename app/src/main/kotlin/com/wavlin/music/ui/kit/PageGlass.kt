@@ -46,9 +46,10 @@ fun Modifier.pageGlass(
 ): Modifier {
     val layer = LocalAmbientLayer.current
     if (!pageGlassAvailable() || layer == null) return this
+    // The tint is left to appleGlass so page glass is exactly as clear as the mini player; [tintAlpha] only darkens further.
     return appleGlass(
         shape = shape,
-        tintAlpha = tintAlpha,
+        tintAlpha = if (tintAlpha > 0.22f) tintAlpha else null,
         backdrop = layer,
         lensEnabled = lens && LocalLensEnabled.current,
     )
@@ -68,7 +69,7 @@ fun Modifier.wavlinPanel(
     if (!LocalWavlinLayout.current) return this.clip(shape).background(fill)
     val onSurface = MaterialTheme.colorScheme.onSurface
     if (!flat && pageGlassAvailable()) {
-        return pageGlass(shape, 0.1f, lens = false).clip(shape).background(onSurface.copy(alpha = 0.05f))
+        return pageGlass(shape, 0.1f, lens = false).clip(shape)
     }
     val rim = Brush.verticalGradient(listOf(onSurface.copy(alpha = 0.2f), onSurface.copy(alpha = 0.04f)))
     return this.clip(shape).background(fill).border(0.75.dp, rim, shape)

@@ -803,7 +803,7 @@ fun SuggestionItem(
     }
 }
 
-// Search lists let the moving theme backdrop show through instead of painting their own fill.
+// The suggestion list is drawn over the results while you type, so it must stay opaque. A transparent fill here let the
+// results show through the suggestions.
 @androidx.compose.runtime.Composable
-private fun searchFill(color: Color): Color =
-    if (com.wavlin.music.ui.kit.LocalAmbientBackdrop.current) Color.Transparent else pinkAwareFill(color)
+private fun searchFill(color: Color): Color = pinkAwareFill(color)

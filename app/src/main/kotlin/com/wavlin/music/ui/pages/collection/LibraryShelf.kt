@@ -171,7 +171,7 @@ private fun BentoTile(
             }
             .then(
                 if (glass) {
-                    Modifier.pageGlass(shape, 0.1f).clip(shape).background(container.copy(alpha = 0.34f))
+                    Modifier.pageGlass(shape, 0.1f).clip(shape).background(container.copy(alpha = 0.2f))
                 } else {
                     Modifier.clip(shape).background(container)
                 },
@@ -290,7 +290,7 @@ fun LibrarySleeveCard(
             }
             .then(
                 if (glass) {
-                    Modifier.pageGlass(shape, 0.1f).clip(shape).background(container.copy(alpha = 0.34f))
+                    Modifier.pageGlass(shape, 0.1f).clip(shape).background(container.copy(alpha = 0.2f))
                 } else {
                     Modifier.clip(shape).background(container)
                 },
