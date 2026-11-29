@@ -241,10 +241,13 @@ internal fun DynamicIsland(
         label = "islandAlpha",
     ) { if (it) 1f else 0f }
 
+    // The small pill is solid black so the status bar behind it cannot show through; only the card is see-through.
+    val surfaceAlpha = SurfaceAlpha + (1f - SurfaceAlpha) * (1f - expandedAlpha)
+
     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         Box(
             contentAlignment = Alignment.TopCenter,
-            modifier = Modifier.padding(top = topGap).width(width).height(height).islandSurface(accent, shape),
+            modifier = Modifier.padding(top = topGap).width(width).height(height).islandSurface(accent, shape, surfaceAlpha),
         ) {
             if (expandedAlpha < 1f) {
                 CompactIsland(
@@ -768,16 +771,17 @@ private fun IslandButton(
     }
 }
 
-/** Slightly see-through black pane with a glow of the artwork colour at the bottom and a thin lit rim. */
+/** Black pane, see-through by [alpha], with a glow of the artwork colour at the bottom and a thin lit rim. */
 internal fun Modifier.islandSurface(
     accent: Color,
     shape: androidx.compose.ui.graphics.Shape,
+    alpha: Float = SurfaceAlpha,
 ): Modifier =
     clip(shape)
         .background(
             Brush.verticalGradient(
-                0.35f to Color.Black.copy(alpha = SurfaceAlpha),
-                1f to lerp(Color.Black, accent, 0.38f).copy(alpha = SurfaceAlpha),
+                0.35f to Color.Black.copy(alpha = alpha),
+                1f to lerp(Color.Black, accent, 0.38f).copy(alpha = alpha),
             ),
         )
         .border(0.75.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.10f), Color.White.copy(alpha = 0.28f))), shape)
