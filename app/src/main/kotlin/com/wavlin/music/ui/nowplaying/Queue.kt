@@ -163,6 +163,14 @@ import androidx.compose.runtime.derivedStateOf
 import com.wavlin.music.core.config.SleepTimerFadeOutKey
 import com.wavlin.music.core.config.SleepTimerStopAfterCurrentSongKey
 import androidx.compose.material3.Button
+import androidx.compose.runtime.produceState
+import androidx.palette.graphics.Palette
+import coil3.imageLoader
+import coil3.request.ImageRequest
+import coil3.request.allowHardware
+import coil3.toBitmap
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -219,6 +227,9 @@ fun Queue(
     val isPlaying by playerConnection.isEffectivelyPlaying.collectAsStateWithLifecycle()
     val repeatMode by playerConnection.repeatMode.collectAsStateWithLifecycle()
     val shuffleModeEnabled by playerConnection.shuffleModeEnabled.collectAsStateWithLifecycle()
+    val currentSong by playerConnection.currentSong.collectAsStateWithLifecycle(initialValue = null)
+    val isFavorite =
+        if (currentSong?.song?.isEpisode == true) currentSong?.song?.inLibrary != null else currentSong?.song?.liked == true
 
     val currentWindowIndex by playerConnection.currentWindowIndex.collectAsStateWithLifecycle()
     val mediaMetadata by playerConnection.mediaMetadata.collectAsStateWithLifecycle()
@@ -441,6 +452,7 @@ fun Queue(
 
         val density = LocalDensity.current
         val apple = LocalInterfaceAppleMusic.current
+        val accent = rememberQueueAccent(mediaMetadata?.thumbnailUrl, MaterialTheme.colorScheme.primary)
         var headerHeightPx by remember { mutableIntStateOf(0) }
         val headerHeight =
             if (headerHeightPx > 0) {
@@ -549,8 +561,8 @@ fun Queue(
                         if (apple && !pureBlack) {
                             Modifier.background(
                                 Brush.verticalGradient(
-                                    0f to lerp(background, MaterialTheme.colorScheme.primary, 0.34f),
-                                    0.6f to background,
+                                    0f to lerp(background, accent, 0.55f),
+                                    0.75f to background,
                                     1f to background,
                                 ),
                             )
@@ -946,6 +958,9 @@ fun Queue(
             }
             QueueNowPlayingRow(
                 mediaMetadata = mediaMetadata,
+                accent = accent,
+                isFavorite = isFavorite,
+                onToggleLike = playerConnection::toggleLike,
                 showMenu = !isListenTogetherGuest,
                 onClick = {
                     if (currentWindowIndex != -1) {
@@ -976,6 +991,7 @@ fun Queue(
                         .padding(horizontal = 16.dp, vertical = if (apple) 12.dp else 10.dp),
             ) {
                 QueueActionButton(
+                    accent = accent,
                     active = shuffleModeEnabled,
                     enabled = !isListenTogetherGuest,
                     modifier = Modifier.weight(1f),
@@ -1000,6 +1016,7 @@ fun Queue(
                 }
 
                 QueueActionButton(
+                    accent = accent,
                     active = repeatMode != Player.REPEAT_MODE_OFF,
                     enabled = !isListenTogetherGuest,
                     modifier = Modifier.weight(1f),
@@ -1025,6 +1042,7 @@ fun Queue(
                 }
 
                 QueueActionButton(
+                    accent = accent,
                     active = !locked,
                     enabled = true,
                     modifier = Modifier.weight(1f),
@@ -1047,6 +1065,7 @@ fun Queue(
                 }
 
                 QueueActionButton(
+                    accent = accent,
                     active = sleepTimerEnabled,
                     enabled = !isListenTogetherGuest,
                     modifier = Modifier.weight(1f),
@@ -1434,6 +1453,9 @@ private fun queueRowShape(): RoundedCornerShape {
 @Composable
 private fun QueueNowPlayingRow(
     mediaMetadata: MediaMetadata?,
+    accent: Color,
+    isFavorite: Boolean,
+    onToggleLike: () -> Unit,
     showMenu: Boolean,
     onClick: () -> Unit,
     onMenu: (MediaMetadata) -> Unit,
@@ -1495,43 +1517,104 @@ private fun QueueNowPlayingRow(
                         Text(
                             text = metadata.artists.joinToArtistString(" $andText ") { it.name },
                             style = MaterialTheme.typography.bodyMedium,
-                            color = if (apple) colors.primary else colors.onSurfaceVariant,
+                            color = if (apple) lerp(accent, colors.onSurface, 0.35f) else colors.onSurfaceVariant,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
                     }
                 }
+                QueueNowPlayingAction(
+                    iconRes = if (isFavorite) R.drawable.favorite else R.drawable.favorite_border,
+                    tint = if (isFavorite) colors.error else if (apple) colors.onSurface else colors.onSurfaceVariant,
+                    accent = accent,
+                    onClick = onToggleLike,
+                )
                 if (showMenu) {
-                    if (apple) {
-                        Box(
-                            contentAlignment = Alignment.Center,
-                            modifier =
-                                Modifier
-                                    .size(36.dp)
-                                    .clip(CircleShape)
-                                    .background(colors.primary.copy(alpha = 0.22f))
-                                    .clickable { onMenu(metadata) },
-                        ) {
-                            Icon(
-                                painter = painterResource(R.drawable.more_vert),
-                                contentDescription = null,
-                                tint = colors.onSurface,
-                                modifier = Modifier.size(20.dp),
-                            )
-                        }
-                    } else {
-                        IconButton(onClick = { onMenu(metadata) }) {
-                            Icon(
-                                painter = painterResource(R.drawable.more_vert),
-                                contentDescription = null,
-                                tint = colors.onSurfaceVariant,
-                            )
-                        }
-                    }
+                    QueueNowPlayingAction(
+                        iconRes = R.drawable.more_vert,
+                        tint = if (apple) colors.onSurface else colors.onSurfaceVariant,
+                        accent = accent,
+                        onClick = { onMenu(metadata) },
+                    )
                 }
             }
         }
     }
+}
+
+/** Round action next to the now-playing title: an accent-tinted chip in Apple Music style, a plain icon button in Material 3. */
+@Composable
+private fun QueueNowPlayingAction(
+    iconRes: Int,
+    tint: Color,
+    accent: Color,
+    onClick: () -> Unit,
+) {
+    if (LocalInterfaceAppleMusic.current) {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier =
+                Modifier
+                    .padding(start = 8.dp)
+                    .size(36.dp)
+                    .clip(CircleShape)
+                    .background(accent.copy(alpha = 0.3f))
+                    .clickable(onClick = onClick),
+        ) {
+            Icon(
+                painter = painterResource(iconRes),
+                contentDescription = null,
+                tint = tint,
+                modifier = Modifier.size(20.dp),
+            )
+        }
+    } else {
+        IconButton(onClick = onClick) {
+            Icon(painter = painterResource(iconRes), contentDescription = null, tint = tint)
+        }
+    }
+}
+
+/** Dominant artwork colour of the current song for the Apple Music style tint; [fallback] until it loads. */
+@Composable
+private fun rememberQueueAccent(
+    thumbnailUrl: String?,
+    fallback: Color,
+): Color {
+    val context = LocalContext.current
+    val extracted by produceState<Color?>(initialValue = null, thumbnailUrl) {
+        value =
+            if (thumbnailUrl == null) {
+                null
+            } else {
+                withContext(Dispatchers.IO) {
+                    val request =
+                        ImageRequest
+                            .Builder(context)
+                            .data(thumbnailUrl)
+                            .size(100, 100)
+                            .allowHardware(false)
+                            .build()
+                    val bitmap = runCatching { context.imageLoader.execute(request) }.getOrNull()?.image?.toBitmap()
+                    bitmap?.let {
+                        val palette =
+                            Palette
+                                .from(it)
+                                .maximumColorCount(8)
+                                .resizeBitmapArea(100 * 100)
+                                .generate()
+                        val argb = palette.getVibrantColor(palette.getDominantColor(0))
+                        if (argb == 0) null else Color(argb)
+                    }
+                }
+            }
+    }
+    val animated by animateColorAsState(
+        targetValue = extracted ?: fallback,
+        animationSpec = tween(500),
+        label = "queueAccent",
+    )
+    return animated
 }
 
 /**
@@ -1540,6 +1623,7 @@ private fun QueueNowPlayingRow(
  */
 @Composable
 private fun QueueActionButton(
+    accent: Color,
     active: Boolean,
     enabled: Boolean,
     onClick: () -> Unit,
@@ -1552,8 +1636,8 @@ private fun QueueActionButton(
     val container by animateColorAsState(
         targetValue =
             when {
-                !active -> if (apple) colors.primary.copy(alpha = 0.16f) else colors.surfaceContainerHighest.copy(alpha = 0.7f)
-                apple -> colors.primary.copy(alpha = 0.38f)
+                !active -> if (apple) accent.copy(alpha = 0.24f) else colors.surfaceContainerHighest.copy(alpha = 0.7f)
+                apple -> accent.copy(alpha = 0.5f)
                 else -> colors.primaryContainer
             },
         label = "queueActionContainer",
@@ -1590,7 +1674,7 @@ private fun QueueActionButton(
         verticalAlignment = Alignment.CenterVertically,
         modifier =
             modifier
-                .height(if (apple) 52.dp else 44.dp)
+                .height(44.dp)
                 .graphicsLayer {
                     val scale = press.value * pop.value
                     scaleX = scale
@@ -1691,7 +1775,7 @@ private fun QueueSongRow(
         ) {
             Text(
                 text = mediaMetadata.title,
-                style = MaterialTheme.typography.bodyLarge,
+                style = if (apple) MaterialTheme.typography.bodyMedium.copy(fontSize = 15.sp) else MaterialTheme.typography.bodyLarge,
                 color = titleColor,
                 fontWeight = if (apple) (if (isActive) FontWeight.Medium else FontWeight.Normal) else if (isActive) FontWeight.Bold else FontWeight.SemiBold,
                 maxLines = 1,
@@ -1701,7 +1785,7 @@ private fun QueueSongRow(
                 if (mediaMetadata.explicit) com.wavlin.music.ui.kit.Icon.Explicit()
                 Text(
                     text = subtitle,
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = if (apple) MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp) else MaterialTheme.typography.bodyMedium,
                     color = colors.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
