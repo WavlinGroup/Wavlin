@@ -39,6 +39,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -59,6 +60,7 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
 import com.wavlin.music.ui.pages.nav.Screens
@@ -66,6 +68,7 @@ import com.wavlin.music.ui.style.WavlinMotion
 import com.wavlin.music.ui.style.WavlinSpace
 import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
 import dev.chrisbanes.haze.materials.HazeMaterials
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /** Scroll-driven state of the Wavlin dock. Put [connection] on the screen content, not on the player. */
@@ -220,6 +223,17 @@ internal fun Modifier.animatedDockWidth(progress: State<Float>, pillFraction: Fl
         layout(placeable.width, placeable.height) { placeable.place(0, 0) }
     }
 
+/** Selected tab grows and shows its label; the others shrink to icons. [focus] is 1 on the selected tab, 0 away from it. */
+private const val SelectedTabGrowth = 0.9f
+private val SelectedLabelGap = 6.dp
+
+private fun Modifier.revealWidth(fraction: () -> Float): Modifier =
+    layout { measurable, constraints ->
+        val placeable = measurable.measure(constraints.copy(minWidth = 0, maxWidth = Constraints.Infinity))
+        val width = (placeable.width * fraction().coerceIn(0f, 1f)).roundToInt()
+        layout(width, placeable.height) { placeable.place(0, 0) }
+    }
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun DockTabs(
@@ -234,29 +248,17 @@ private fun DockTabs(
 ) {
     val haptics = LocalHapticFeedback.current
     val colors = MaterialTheme.colorScheme
-    val count = navigationItems.size.coerceAtLeast(1)
     val indicatorColor = when {
         LocalPinkLilyTheme.current -> PinkGlassTint.copy(alpha = 0.45f)
         pureBlack -> Color.White.copy(alpha = 0.16f)
         else -> colors.primaryContainer
     }
 
-    Row(
-        modifier = modifier
-            .padding(6.dp)
-            .drawBehind {
-                val tabWidth = size.width / count
-                drawRoundRect(
-                    color = indicatorColor,
-                    topLeft = Offset(glide.pillPos.value * tabWidth, 0f),
-                    size = Size(tabWidth, size.height),
-                    cornerRadius = CornerRadius(size.height / 2f),
-                )
-            },
-    ) {
+    Row(modifier = modifier.padding(6.dp)) {
         navigationItems.forEachIndexed { index, screen ->
             val routeSelected = isRouteSelected(currentRoute, screen.route, navigationItems)
             val visuallySelected = index == glide.targetIndex
+            val focus = (1f - abs(glide.pillPos.value - index)).coerceIn(0f, 1f)
             val longClick = if (screen == Screens.Search) onSearchLongClick else null
             val tint by animateColorAsState(
                 targetValue = when {
@@ -268,16 +270,17 @@ private fun DockTabs(
                 label = "dockTint",
             )
             val iconScale = animateFloatAsState(
-                targetValue = if (visuallySelected) 1.1f else 1f,
+                targetValue = if (visuallySelected) 1.12f else 1f,
                 animationSpec = WavlinMotion.pressSpring(),
                 label = "dockIconScale",
             )
 
-            Column(
+            Row(
                 modifier = Modifier
-                    .weight(1f)
+                    .weight(1f + SelectedTabGrowth * focus)
                     .fillMaxSize()
                     .clip(CircleShape)
+                    .background(indicatorColor.copy(alpha = indicatorColor.alpha * focus), CircleShape)
                     .combinedClickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
@@ -299,14 +302,14 @@ private fun DockTabs(
                         role = Role.Tab
                         selected = visuallySelected
                     },
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center,
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(
                     painter = painterResource(if (visuallySelected) screen.iconIdActive else screen.iconIdInactive),
                     contentDescription = stringResource(screen.titleId),
                     modifier = Modifier
-                        .size(22.dp)
+                        .size(24.dp)
                         .graphicsLayer {
                             scaleX = iconScale.value
                             scaleY = iconScale.value
@@ -314,13 +317,22 @@ private fun DockTabs(
                     tint = tint,
                 )
                 if (!slimNav) {
-                    Text(
-                        text = stringResource(screen.titleId),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = tint,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                    Row(
+                        modifier = Modifier
+                            .clipToBounds()
+                            .revealWidth { focus }
+                            .graphicsLayer { alpha = focus },
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Spacer(Modifier.width(SelectedLabelGap))
+                        Text(
+                            text = stringResource(screen.titleId),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = tint,
+                            maxLines = 1,
+                            softWrap = false,
+                        )
+                    }
                 }
             }
         }
