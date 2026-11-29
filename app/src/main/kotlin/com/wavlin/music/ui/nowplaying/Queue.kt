@@ -163,6 +163,7 @@ import androidx.compose.runtime.derivedStateOf
 import com.wavlin.music.core.config.SleepTimerFadeOutKey
 import com.wavlin.music.core.config.SleepTimerStopAfterCurrentSongKey
 import androidx.compose.material3.Button
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.runtime.produceState
 import androidx.palette.graphics.Palette
 import coil3.imageLoader
@@ -461,6 +462,24 @@ fun Queue(
                 WindowInsets.systemBars.asPaddingValues().calculateTopPadding() + QueueHeaderEstimate
             }
         val bottomInset = WindowInsets.systemBars.asPaddingValues().calculateBottomPadding()
+        var controlsHeightPx by remember { mutableIntStateOf(0) }
+        val controlsHeight =
+            if (controlsHeightPx > 0) {
+                with(density) { controlsHeightPx.toDp() }
+            } else {
+                bottomInset + QueueControlsEstimate
+            }
+        var position by remember { mutableLongStateOf(0L) }
+        var duration by remember { mutableLongStateOf(0L) }
+        LaunchedEffect(apple, state.isCollapsed) {
+            if (!apple || state.isCollapsed) return@LaunchedEffect
+            while (isActive) {
+                val player = playerConnection.player
+                position = player.currentPosition.coerceAtLeast(0L)
+                duration = player.duration.takeIf { it > 0L } ?: ((mediaMetadata?.duration ?: 0) * 1000L)
+                delay(500L)
+            }
+        }
 
         var entranceTrigger by remember { mutableIntStateOf(0) }
         var entranceActive by remember { mutableStateOf(false) }
@@ -576,9 +595,12 @@ fun Queue(
                 contentPadding =
                     PaddingValues(
                         top = headerHeight + 4.dp,
-                        bottom = bottomInset + (if (apple) 0.dp else QueueFooterHeight + QueueFloatingGap) + 16.dp,
+                        bottom = if (apple) controlsHeight + 8.dp else bottomInset + QueueFooterHeight + QueueFloatingGap + 16.dp,
                     ),
-                modifier = Modifier.nestedScroll(state.preUpPostDownNestedScrollConnection),
+                modifier =
+                    Modifier
+                        .nestedScroll(state.preUpPostDownNestedScrollConnection)
+                        .then(if (apple) Modifier.background(Color.Black.copy(alpha = 0.12f)) else Modifier),
             ) {
                 item(key = "queue_top_spacer") {
                     Spacer(modifier = Modifier.height(0.dp))
@@ -1206,6 +1228,29 @@ fun Queue(
             }
         }
 
+        if (apple) {
+            QueueControlsPanel(
+                hazeState = queueHaze,
+                pureBlack = pureBlack,
+                accent = accent,
+                position = position,
+                duration = duration,
+                isPlaying = isPlaying,
+                enabled = !isListenTogetherGuest,
+                onSeek = { target ->
+                    playerConnection.player.seekTo(target)
+                    position = target
+                },
+                onPrevious = playerConnection.player::seekToPrevious,
+                onPlayPause = playerConnection::togglePlayPause,
+                onNext = playerConnection.player::seekToNext,
+                modifier =
+                    Modifier
+                        .align(Alignment.BottomCenter)
+                        .onSizeChanged { controlsHeightPx = it.height },
+            )
+        }
+
         if (!apple) {
             Box(
                 modifier =
@@ -1253,10 +1298,14 @@ fun Queue(
                 Modifier
                     .padding(
                         bottom =
-                            QueueFooterHeight + 24.dp +
-                                WindowInsets.systemBars
-                                    .asPaddingValues()
-                                    .calculateBottomPadding(),
+                            if (apple) {
+                                controlsHeight + 8.dp
+                            } else {
+                                QueueFooterHeight + 24.dp +
+                                    WindowInsets.systemBars
+                                        .asPaddingValues()
+                                        .calculateBottomPadding()
+                            },
                     ).align(Alignment.BottomCenter),
         )
     }
@@ -1343,6 +1392,7 @@ fun PlayerQueueButton(
 
 private val QueueHeaderEstimate = 188.dp
 private val QueueFooterHeight = 48.dp
+private val QueueControlsEstimate = 190.dp
 private val QueueFloatingGap = 12.dp
 private val QueueSideMargin = 12.dp
 private const val QueueEntranceWindowMs = 900L
@@ -1388,12 +1438,127 @@ internal fun Modifier.queueGlass(
         .border(1.dp, stroke, shape)
 }
 
+/**
+ * Apple Music style playback strip under the list: progress bar with elapsed and remaining time, then
+ * previous, play or pause, and next. Casting position is not read here, it follows the local player.
+ */
+@Composable
+private fun QueueControlsPanel(
+    hazeState: HazeState,
+    pureBlack: Boolean,
+    accent: Color,
+    position: Long,
+    duration: Long,
+    isPlaying: Boolean,
+    enabled: Boolean,
+    onSeek: (Long) -> Unit,
+    onPrevious: () -> Unit,
+    onPlayPause: () -> Unit,
+    onNext: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = MaterialTheme.colorScheme
+    var sliding by remember { mutableStateOf<Float?>(null) }
+    val fraction = if (duration > 0L) (position.toFloat() / duration).coerceIn(0f, 1f) else 0f
+    val shownPosition = sliding?.let { (it * duration).toLong() } ?: position
+    val bar = lerp(accent, colors.onSurface, 0.4f)
+    Column(
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .queueFlatGlass(hazeState, pureBlack, hairlineAtTop = true)
+                .windowInsetsPadding(
+                    WindowInsets.systemBars.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal),
+                ).padding(horizontal = 20.dp)
+                .padding(top = 8.dp, bottom = 12.dp)
+                .clickable(
+                    indication = null,
+                    interactionSource = remember { MutableInteractionSource() },
+                ) { },
+    ) {
+        Slider(
+            value = sliding ?: fraction,
+            onValueChange = { if (enabled) sliding = it },
+            onValueChangeFinished = {
+                sliding?.let { onSeek((it * duration).toLong()) }
+                sliding = null
+            },
+            enabled = enabled && duration > 0L,
+            colors =
+                SliderDefaults.colors(
+                    thumbColor = bar,
+                    activeTrackColor = bar,
+                    inactiveTrackColor = colors.onSurface.copy(alpha = 0.2f),
+                ),
+            modifier = Modifier.fillMaxWidth().height(28.dp),
+        )
+        Row(modifier = Modifier.fillMaxWidth()) {
+            Text(
+                text = makeTimeString(shownPosition),
+                style = MaterialTheme.typography.labelSmall,
+                color = colors.onSurface.copy(alpha = 0.6f),
+                modifier = Modifier.weight(1f),
+            )
+            Text(
+                text = "-" + makeTimeString((duration - shownPosition).coerceAtLeast(0L)),
+                style = MaterialTheme.typography.labelSmall,
+                color = colors.onSurface.copy(alpha = 0.6f),
+            )
+        }
+        Row(
+            horizontalArrangement = Arrangement.SpaceEvenly,
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+        ) {
+            QueueTransportButton(R.drawable.skip_previous, 40.dp, enabled, onPrevious)
+            QueueTransportButton(if (isPlaying) R.drawable.pause else R.drawable.play, 56.dp, enabled, onPlayPause)
+            QueueTransportButton(R.drawable.skip_next, 40.dp, enabled, onNext)
+        }
+    }
+}
+
+@Composable
+private fun QueueTransportButton(
+    iconRes: Int,
+    size: androidx.compose.ui.unit.Dp,
+    enabled: Boolean,
+    onClick: () -> Unit,
+) {
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val scale =
+        animateFloatAsState(
+            targetValue = if (pressed) 0.88f else 1f,
+            animationSpec = spring(stiffness = Spring.StiffnessMedium),
+            label = "queueTransportPress",
+        )
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier =
+            Modifier
+                .size(size + 16.dp)
+                .graphicsLayer {
+                    scaleX = scale.value
+                    scaleY = scale.value
+                }.clip(CircleShape)
+                .clickable(interactionSource = interaction, indication = null, enabled = enabled, onClick = onClick),
+    ) {
+        Icon(
+            painter = painterResource(iconRes),
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurface.copy(alpha = if (enabled) 1f else 0.35f),
+            modifier = Modifier.size(size),
+        )
+    }
+}
+
 /** Edge-to-edge frosted header for Apple Music style: blurs the list under it and ends in a hairline. */
 @OptIn(ExperimentalHazeMaterialsApi::class)
 @Composable
 private fun Modifier.queueFlatGlass(
     hazeState: HazeState,
     pureBlack: Boolean,
+    hairlineAtTop: Boolean = false,
 ): Modifier {
     val colors = MaterialTheme.colorScheme
     val pink = LocalPinkLilyTheme.current
@@ -1415,7 +1580,8 @@ private fun Modifier.queueFlatGlass(
         .hazeEffect(state = hazeState, style = style)
         .background(tint)
         .drawBehind {
-            drawLine(hairline, Offset(0f, size.height), Offset(size.width, size.height), strokeWidth = 1.dp.toPx())
+            val y = if (hairlineAtTop) 0f else size.height
+            drawLine(hairline, Offset(0f, y), Offset(size.width, y), strokeWidth = 1.dp.toPx())
         }
 }
 
