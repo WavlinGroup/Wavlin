@@ -61,27 +61,33 @@ private const val CollapseSettleMs = 450L
 private const val CameraMarginDp = 5
 
 /**
- * Shows the now-playing island in a system overlay window while Wavlin is in the background.
+ * Shows the now-playing island in system overlay windows while Wavlin is in the background.
  *
- * With the accessibility service on, the window is an accessibility overlay that may cover the status bar
- * and wraps the front camera. Without it the window is a normal app overlay under the status bar and needs
- * the "Display over other apps" permission.
+ * Two windows, neither of which ever changes size: a small one for the pill and a big one for the card.
+ * Resizing one window to switch states made it jump sideways for a frame, so the card window is added on
+ * open and removed once its close animation is done. The pill stays underneath the whole time.
  *
- * The window has a fixed size per state and only changes size while the card is closed, so the card
- * animates inside a window that never resizes mid animation.
+ * Both windows extend over the status bar and the camera cutout. With the accessibility service on they
+ * are accessibility overlays, otherwise normal app overlays that need "Display over other apps".
  */
 class DynamicIslandOverlay(
     private val service: MusicService,
     private val scope: CoroutineScope,
 ) {
     private var job: Job? = null
-    private var shrinkJob: Job? = null
-    private var view: ComposeView? = null
-    private var owner: OverlayOwner? = null
+    private var closeJob: Job? = null
+    private var pill: Hosted? = null
+    private var card: Hosted? = null
     private var host: WindowManager? = null
+    private var hostContext: Context? = null
     private var hostedBy: IslandAccessibilityService? = null
     private var placement: Placement? = null
     private var expanded by mutableStateOf(false)
+
+    private class Hosted(
+        val view: ComposeView,
+        val owner: OverlayOwner,
+    )
 
     private data class Wanted(
         val visible: Boolean,
@@ -161,86 +167,119 @@ class DynamicIslandOverlay(
     }
 
     private fun show(accessibility: IslandAccessibilityService?) {
-        if (view != null && hostedBy === accessibility) return
+        if (pill != null && hostedBy === accessibility) return
         hide()
 
-        val windowManager =
-            (accessibility ?: service).getSystemService(Context.WINDOW_SERVICE) as WindowManager
+        val context: Context = accessibility ?: service
+        val windowManager = context.getSystemService(Context.WINDOW_SERVICE) as WindowManager
         val newPlacement = buildPlacement(windowManager, accessibility != null)
-        val newOwner = OverlayOwner()
-        val newView =
-            ComposeView(accessibility ?: service).apply {
-                setViewTreeLifecycleOwner(newOwner)
-                setViewTreeSavedStateRegistryOwner(newOwner)
-                setOnTouchListener { _, event ->
-                    if (event.action == MotionEvent.ACTION_OUTSIDE) changeExpanded(false)
-                    false
-                }
-                setContent {
-                    MaterialTheme(colorScheme = darkColorScheme()) {
-                        DynamicIsland(
-                            service = service,
-                            layout = newPlacement.layout,
-                            expanded = expanded,
-                            onExpandedChange = ::changeExpanded,
-                            onOpenApp = ::openApp,
-                        )
-                    }
-                }
-            }
+        host = windowManager
+        hostContext = context
+        hostedBy = accessibility
+        placement = newPlacement
 
-        runCatching { windowManager.addView(newView, layoutParams(newPlacement, open = false)) }
-            .onSuccess {
-                view = newView
-                owner = newOwner
-                host = windowManager
-                hostedBy = accessibility
-                placement = newPlacement
-                newOwner.resume()
-            }.onFailure { Timber.w(it, "Dynamic island window could not be added") }
+        pill =
+            addWindow(open = false) {
+                DynamicIsland(
+                    service = service,
+                    layout = newPlacement.layout,
+                    expanded = false,
+                    onExpandedChange = { if (it) openCard() },
+                    onOpenApp = ::openApp,
+                )
+            }
+        if (pill == null) hide()
     }
 
     private fun hide() {
-        shrinkJob?.cancel()
-        shrinkJob = null
-        val current = view ?: return
-        val windowManager = host
-        view = null
+        closeJob?.cancel()
+        closeJob = null
+        removeWindow(card)
+        removeWindow(pill)
+        card = null
+        pill = null
         host = null
+        hostContext = null
         hostedBy = null
         placement = null
         expanded = false
-        owner?.destroy()
-        owner = null
-        runCatching { windowManager?.removeView(current) }
-        current.disposeComposition()
     }
 
-    /**
-     * Opening grows the window first, then plays the animation. Closing plays it first, then shrinks.
-     * The card closing by its own idle timer comes through here too.
-     */
-    private fun changeExpanded(open: Boolean) {
-        val current = view ?: return
-        shrinkJob?.cancel()
-        if (open) {
-            resizeWindow(open = true)
-            current.post { if (view === current) expanded = true }
-        } else {
-            expanded = false
-            shrinkJob =
-                scope.launch {
-                    delay(CollapseSettleMs)
-                    if (!expanded) resizeWindow(open = false)
+    private fun addWindow(
+        open: Boolean,
+        content: @Composable () -> Unit,
+    ): Hosted? {
+        val windowManager = host ?: return null
+        val context = hostContext ?: return null
+        val currentPlacement = placement ?: return null
+        val owner = OverlayOwner()
+        val view =
+            ComposeView(context).apply {
+                setViewTreeLifecycleOwner(owner)
+                setViewTreeSavedStateRegistryOwner(owner)
+                if (open) {
+                    setOnTouchListener { _, event ->
+                        if (event.action == MotionEvent.ACTION_OUTSIDE) changeExpanded(false)
+                        false
+                    }
                 }
-        }
+                setContent { MaterialTheme(colorScheme = darkColorScheme(), content = content) }
+            }
+        return runCatching { windowManager.addView(view, layoutParams(currentPlacement, open)) }
+            .onFailure { Timber.w(it, "Dynamic island window could not be added") }
+            .map {
+                owner.resume()
+                Hosted(view, owner)
+            }.getOrNull()
     }
 
-    private fun resizeWindow(open: Boolean) {
-        val current = view ?: return
+    private fun removeWindow(hosted: Hosted?) {
+        hosted ?: return
+        hosted.owner.destroy()
+        runCatching { host?.removeView(hosted.view) }
+        hosted.view.disposeComposition()
+    }
+
+    private fun openCard() {
+        closeJob?.cancel()
+        closeJob = null
+        if (card != null) {
+            expanded = true
+            return
+        }
         val currentPlacement = placement ?: return
-        runCatching { host?.updateViewLayout(current, layoutParams(currentPlacement, open)) }
-            .onFailure { Timber.w(it, "Dynamic island window could not be resized") }
+        val added =
+            addWindow(open = true) {
+                DynamicIsland(
+                    service = service,
+                    layout = currentPlacement.layout,
+                    expanded = expanded,
+                    onExpandedChange = ::changeExpanded,
+                    onOpenApp = ::openApp,
+                )
+            } ?: return
+        card = added
+        // The card starts as the pill, drawn on top of it, then grows.
+        added.view.post { if (card === added) expanded = true }
+    }
+
+    /** The card closing by its own idle timer comes through here too. */
+    private fun changeExpanded(open: Boolean) {
+        if (open) {
+            openCard()
+            return
+        }
+        if (card == null) return
+        expanded = false
+        closeJob?.cancel()
+        closeJob =
+            scope.launch {
+                delay(CollapseSettleMs)
+                if (!expanded) {
+                    removeWindow(card)
+                    card = null
+                }
+            }
     }
 
     private fun buildPlacement(
@@ -250,7 +289,7 @@ class DynamicIslandOverlay(
         val density = service.resources.displayMetrics.density
         val screenWidthPx = service.resources.displayMetrics.widthPixels
         val screenWidth = (screenWidthPx / density).dp
-        val hole = if (accessibility) findCameraCutout(windowManager, screenWidthPx) else null
+        val hole = findCameraCutout(windowManager, screenWidthPx)
 
         if (hole == null) {
             return Placement(
@@ -258,7 +297,6 @@ class DynamicIslandOverlay(
                 density = density,
                 screenWidthPx = screenWidthPx,
                 xPx = 0,
-                // Without the accessibility overlay Android keeps the window under the status bar.
                 yPx = (4 * density).toInt(),
                 accessibility = accessibility,
             )
@@ -291,11 +329,11 @@ class DynamicIslandOverlay(
         screenWidthPx: Int,
     ): Rect? {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return null
-        return runCatching {
-            windowManager.currentWindowMetrics.windowInsets.displayCutout
-                ?.boundingRects
-                ?.firstOrNull { it.top < screenWidthPx / 8 && it.width() in 1 until screenWidthPx / 2 }
-        }.getOrNull()
+        val displays = service.getSystemService(Context.DISPLAY_SERVICE) as DisplayManager
+        val rects =
+            runCatching { displays.getDisplay(Display.DEFAULT_DISPLAY)?.cutout?.boundingRects }.getOrNull()
+                ?: runCatching { windowManager.currentWindowMetrics.windowInsets.displayCutout?.boundingRects }.getOrNull()
+        return rects?.firstOrNull { it.top < screenWidthPx / 8 && it.width() in 1 until screenWidthPx / 2 }
     }
 
     private fun layoutParams(
@@ -306,14 +344,14 @@ class DynamicIslandOverlay(
         val widthPx = ceil((if (open) layout.expandedWidth else layout.compactWidth).value * placement.density).toInt()
         val heightPx = ceil((if (open) layout.expandedHeight else layout.compactHeight).value * placement.density).toInt()
         val maxShift = ((placement.screenWidthPx - widthPx) / 2).coerceAtLeast(0)
-        var flags =
+        val flags =
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                 WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
                 // Touches outside the island go to the app underneath and close the card.
-                WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH
-        if (placement.accessibility) {
-            flags = flags or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
-        }
+                WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH or
+                // Lets the window reach the top edge, over the status bar and the camera.
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
         return WindowManager.LayoutParams(
             widthPx,
             heightPx,
@@ -328,7 +366,7 @@ class DynamicIslandOverlay(
             gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
             x = placement.xPx.coerceIn(-maxShift, maxShift)
             y = placement.yPx
-            if (placement.accessibility && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
                 layoutInDisplayCutoutMode =
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                         WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
