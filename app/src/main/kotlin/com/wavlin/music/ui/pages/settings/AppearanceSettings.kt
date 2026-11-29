@@ -6,7 +6,9 @@
 package com.wavlin.music.ui.pages.settings
 
 import androidx.compose.material3.AlertDialog
+import com.wavlin.music.core.config.DynamicIslandHideInLandscapeKey
 import com.wavlin.music.core.config.DynamicIslandKey
+import com.wavlin.music.ui.island.IslandAccessibilityService
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import android.provider.Settings
 import android.net.Uri
@@ -1104,16 +1106,21 @@ fun AppearanceSettings(
 
         val (dynamicIsland, onDynamicIslandChange) = rememberPreference(DynamicIslandKey, defaultValue = false)
         val islandContext = LocalContext.current
+        val (hideInLandscape, onHideInLandscapeChange) = rememberPreference(DynamicIslandHideInLandscapeKey, defaultValue = true)
         var overlayAllowed by remember { mutableStateOf(Settings.canDrawOverlays(islandContext)) }
-        // Re-read when the user comes back from the system permission screen.
+        var cameraPlacement by remember { mutableStateOf(IslandAccessibilityService.isEnabled(islandContext)) }
+        // Re-read when the user comes back from a system settings screen.
         LifecycleResumeEffect(Unit) {
             overlayAllowed = Settings.canDrawOverlays(islandContext)
+            cameraPlacement = IslandAccessibilityService.isEnabled(islandContext)
             onPauseOrDispose { }
         }
+        // The accessibility service can show the island without the overlay permission.
+        val islandReady = overlayAllowed || cameraPlacement
         var showOverlayPrompt by rememberSaveable { mutableStateOf(false) }
         val setDynamicIsland: (Boolean) -> Unit = { enabled ->
             onDynamicIslandChange(enabled)
-            showOverlayPrompt = enabled && !Settings.canDrawOverlays(islandContext)
+            showOverlayPrompt = enabled && !Settings.canDrawOverlays(islandContext) && !IslandAccessibilityService.isEnabled(islandContext)
         }
         if (showOverlayPrompt) {
             AlertDialog(
@@ -1154,7 +1161,7 @@ fun AppearanceSettings(
                             description = {
                                 Text(
                                     stringResource(
-                                        if (dynamicIsland && !overlayAllowed) {
+                                        if (dynamicIsland && !islandReady) {
                                             R.string.dynamic_island_permission
                                         } else {
                                             R.string.dynamic_island_desc
@@ -1164,9 +1171,34 @@ fun AppearanceSettings(
                             },
                             trailingContent = {
                                 // Reads as on only once the island can really be shown.
-                                Switch(checked = dynamicIsland && overlayAllowed, onCheckedChange = setDynamicIsland)
+                                Switch(checked = dynamicIsland && islandReady, onCheckedChange = setDynamicIsland)
                             },
-                            onClick = { setDynamicIsland(!(dynamicIsland && overlayAllowed)) },
+                            onClick = { setDynamicIsland(!(dynamicIsland && islandReady)) },
+                        ),
+                    )
+                    add(
+                        Material3SettingsItem(
+                            icon = painterResource(R.drawable.screenshot),
+                            title = { Text(stringResource(R.string.dynamic_island_camera)) },
+                            description = {
+                                Text(
+                                    stringResource(
+                                        if (cameraPlacement) R.string.dynamic_island_camera_on else R.string.dynamic_island_camera_off,
+                                    ),
+                                )
+                            },
+                            onClick = { IslandAccessibilityService.openSettings(islandContext) },
+                        ),
+                    )
+                    add(
+                        Material3SettingsItem(
+                            icon = painterResource(R.drawable.fullscreen),
+                            title = { Text(stringResource(R.string.dynamic_island_hide_landscape)) },
+                            description = { Text(stringResource(R.string.dynamic_island_hide_landscape_desc)) },
+                            trailingContent = {
+                                Switch(checked = hideInLandscape, onCheckedChange = onHideInLandscapeChange)
+                            },
+                            onClick = { onHideInLandscapeChange(!hideInLandscape) },
                         ),
                     )
                     add(

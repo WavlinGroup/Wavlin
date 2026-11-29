@@ -5,9 +5,7 @@
 
 package com.wavlin.music.ui.island
 
-import android.content.res.Configuration
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
@@ -15,9 +13,13 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.animateDp
+import androidx.compose.animation.core.updateTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -34,6 +36,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.requiredWidth
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -63,14 +68,15 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -85,16 +91,54 @@ import coil3.toBitmap
 import com.wavlin.music.R
 import com.wavlin.music.core.util.joinToArtistString
 import com.wavlin.music.core.util.makeTimeString
+import com.wavlin.music.db.entities.LyricsEntity
+import com.wavlin.music.integration.lyrics.LyricsEntry
 import com.wavlin.music.integration.lyrics.LyricsUtils
 import com.wavlin.music.models.MediaMetadata
 import com.wavlin.music.playback.MusicService
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
+import timber.log.Timber
 
 private const val PausedHideMs = 30_000L
 private const val ExpandedIdleMs = 8_000L
 private const val SwipeThreshold = 60f
+
+/** Compact width without the gap for the camera: cover, level bars and their padding. */
+private val CompactChrome = 61.dp
+private val DefaultCameraGap = 76.dp
+private val ExpandedMaxWidth = 400.dp
+private val LyricsHeight = 84.dp
+
+/** Header 56 + lyrics 10 + 84 + seek row 34 + buttons 52 + vertical padding 28. */
+private val ExpandedBodyHeight = 264.dp
+
+/** Fixed sizes of the island in both states, so the window never has to resize while it animates. */
+internal data class IslandLayout(
+    val compactWidth: Dp,
+    val compactHeight: Dp,
+    val cameraGap: Dp,
+    val expandedWidth: Dp,
+    val expandedHeight: Dp,
+    val expandedTopInset: Dp,
+)
+
+internal fun islandLayout(
+    screenWidth: Dp,
+    cameraGap: Dp = DefaultCameraGap,
+    compactHeight: Dp = 36.dp,
+    expandedTopInset: Dp = 0.dp,
+) = IslandLayout(
+    compactWidth = CompactChrome + cameraGap,
+    compactHeight = compactHeight,
+    cameraGap = cameraGap,
+    expandedWidth = minOf(screenWidth - 20.dp, ExpandedMaxWidth),
+    expandedHeight = ExpandedBodyHeight + expandedTopInset,
+    expandedTopInset = expandedTopInset,
+)
 
 private data class Playback(
     val playing: Boolean = false,
@@ -103,21 +147,20 @@ private data class Playback(
 )
 
 /**
- * The now-playing island. Compact: cover and level bars. Tap opens the player card with a seek bar,
- * the current synced lyric line and controls. Long press opens the app, swipe sideways changes song,
- * swipe up closes the card or hides the island until the next song.
+ * The now-playing island. Compact: cover and level bars around the camera. Tap opens the player card with
+ * lyrics, a seek bar and controls. Long press opens the app, swipe sideways changes song, swipe up closes
+ * the card or hides the island until the next song.
  */
 @Composable
 internal fun DynamicIsland(
     service: MusicService,
+    layout: IslandLayout,
     expanded: Boolean,
     onExpandedChange: (Boolean) -> Unit,
     onOpenApp: () -> Unit,
 ) {
     val metadata by service.currentMediaMetadata.collectAsStateWithLifecycle()
     val song = metadata ?: return
-    // Games and videos run in landscape; stay out of their way.
-    if (LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE) return
 
     val playback by produceState(Playback(), service) {
         while (true) {
@@ -145,38 +188,47 @@ internal fun DynamicIsland(
 
     val accent = rememberIslandAccent(song.thumbnailUrl)
 
-    AnimatedContent(
-        targetState = expanded,
-        transitionSpec = {
-            (fadeIn(tween(220, delayMillis = 60)) togetherWith fadeOut(tween(120)))
-                .using(
-                    SizeTransform(clip = false) { _, _ ->
-                        spring(dampingRatio = 0.78f, stiffness = Spring.StiffnessMediumLow)
-                    },
+    // The window keeps one size per state; only this surface grows and shrinks inside it.
+    val transition = updateTransition(expanded, label = "island")
+    val settle = spring<Dp>(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow)
+    val width by transition.animateDp({ settle }, label = "islandWidth") { if (it) layout.expandedWidth else layout.compactWidth }
+    val height by transition.animateDp({ settle }, label = "islandHeight") { if (it) layout.expandedHeight else layout.compactHeight }
+    val corner by transition.animateDp({ settle }, label = "islandCorner") { if (it) 34.dp else layout.compactHeight / 2 }
+    val expandedAlpha by transition.animateFloat(
+        transitionSpec = { tween(if (targetState) 260 else 140) },
+        label = "islandAlpha",
+    ) { if (it) 1f else 0f }
+
+    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+        Box(
+            contentAlignment = Alignment.TopCenter,
+            modifier = Modifier.width(width).height(height).islandSurface(accent, RoundedCornerShape(corner)),
+        ) {
+            if (expandedAlpha < 1f) {
+                CompactIsland(
+                    service = service,
+                    song = song,
+                    layout = layout,
+                    playing = playback.playing,
+                    accent = accent,
+                    onExpand = { onExpandedChange(true) },
+                    onOpenApp = onOpenApp,
+                    onHide = { dismissedId = song.id },
+                    modifier = Modifier.graphicsLayer { alpha = 1f - expandedAlpha },
                 )
-        },
-        contentAlignment = Alignment.TopCenter,
-        label = "island",
-    ) { open ->
-        if (open) {
-            ExpandedIsland(
-                service = service,
-                song = song,
-                playback = playback,
-                accent = accent,
-                onCollapse = { onExpandedChange(false) },
-                onOpenApp = onOpenApp,
-            )
-        } else {
-            CompactIsland(
-                service = service,
-                song = song,
-                playing = playback.playing,
-                accent = accent,
-                onExpand = { onExpandedChange(true) },
-                onOpenApp = onOpenApp,
-                onHide = { dismissedId = song.id },
-            )
+            }
+            if (expandedAlpha > 0f) {
+                ExpandedIsland(
+                    service = service,
+                    song = song,
+                    playback = playback,
+                    accent = accent,
+                    layout = layout,
+                    onCollapse = { onExpandedChange(false) },
+                    onOpenApp = onOpenApp,
+                    modifier = Modifier.graphicsLayer { alpha = expandedAlpha },
+                )
+            }
         }
     }
 }
@@ -186,20 +238,24 @@ internal fun DynamicIsland(
 private fun CompactIsland(
     service: MusicService,
     song: MediaMetadata,
+    layout: IslandLayout,
     playing: Boolean,
     accent: Color,
     onExpand: () -> Unit,
     onOpenApp: () -> Unit,
     onHide: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val hide by rememberUpdatedState(onHide)
     var dragX by remember { mutableFloatStateOf(0f) }
     var dragY by remember { mutableFloatStateOf(0f) }
     Row(
         verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
         modifier =
-            Modifier
-                .islandSurface(accent, CircleShape)
+            modifier
+                .requiredWidth(layout.compactWidth)
+                .height(layout.compactHeight)
                 .pointerInput(service) {
                     detectDragGestures(
                         onDragStart = {
@@ -219,8 +275,7 @@ private fun CompactIsland(
                         dragY += amount.y
                     }
                 }.combinedClickable(onClick = onExpand, onLongClick = onOpenApp)
-                .height(36.dp)
-                .padding(horizontal = 7.dp),
+                .padding(start = 7.dp, end = 10.dp),
     ) {
         AsyncImage(
             model = song.thumbnailUrl,
@@ -228,9 +283,7 @@ private fun CompactIsland(
             contentScale = ContentScale.Crop,
             modifier = Modifier.size(24.dp).clip(CircleShape),
         )
-        Spacer(Modifier.width(76.dp))
         LevelBars(playing = playing, color = accent, modifier = Modifier.size(width = 20.dp, height = 16.dp))
-        Spacer(Modifier.width(3.dp))
     }
 }
 
@@ -240,8 +293,10 @@ private fun ExpandedIsland(
     song: MediaMetadata,
     playback: Playback,
     accent: Color,
+    layout: IslandLayout,
     onCollapse: () -> Unit,
     onOpenApp: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val collapse by rememberUpdatedState(onCollapse)
     // Any touch restarts the idle countdown.
@@ -256,19 +311,41 @@ private fun ExpandedIsland(
     val lyrics by remember(song.id) { service.database.lyrics(song.id) }.collectAsStateWithLifecycle(initialValue = null)
     val lines =
         remember(lyrics?.lyrics) {
-            lyrics?.lyrics?.takeIf { it.trimStart().startsWith("[") }?.let(LyricsUtils::parseLyrics).orEmpty()
+            lyrics
+                ?.lyrics
+                ?.takeIf { it != LyricsEntity.LYRICS_NOT_FOUND && it.trimStart().startsWith("[") }
+                ?.let(LyricsUtils::parseLyrics)
+                .orEmpty()
         }
-    val line = lines.getOrNull(LyricsUtils.findCurrentLineIndex(lines, playback.position))?.text?.takeIf { it.isNotBlank() }
+
+    // The app only saves lyrics when its lyrics screen asks for them, so look them up here when missing.
+    var lookingUp by remember(song.id) { mutableStateOf(false) }
+    LaunchedEffect(song.id) {
+        if (service.database.lyrics(song.id).first() != null) return@LaunchedEffect
+        lookingUp = true
+        try {
+            val fetched = service.lyricsHelper.getLyrics(song)
+            service.database.query {
+                upsert(LyricsEntity(id = song.id, lyrics = fetched.lyrics, provider = fetched.provider))
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            Timber.w(error, "Dynamic island lyrics lookup failed")
+        } finally {
+            lookingUp = false
+        }
+    }
 
     var dragFraction by remember(song.id) { mutableStateOf<Float?>(null) }
     var dragUp by remember { mutableFloatStateOf(0f) }
-    val screenWidth = LocalConfiguration.current.screenWidthDp.dp
 
     Column(
         modifier =
-            Modifier
-                .width(minOf(screenWidth - 20.dp, 400.dp))
-                .islandSurface(accent, RoundedCornerShape(34.dp))
+            modifier
+                .requiredWidth(layout.expandedWidth)
+                // Measured at full height so the content never squeezes while the surface is still growing.
+                .wrapContentHeight(Alignment.Top, unbounded = true)
                 .pointerInput(Unit) {
                     detectDragGestures(
                         onDragStart = {
@@ -280,7 +357,7 @@ private fun ExpandedIsland(
                         change.consume()
                         dragUp += amount.y
                     }
-                }.padding(horizontal = 18.dp, vertical = 14.dp),
+                }.padding(start = 18.dp, end = 18.dp, top = 14.dp + layout.expandedTopInset, bottom = 14.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             AsyncImage(
@@ -309,23 +386,12 @@ private fun ExpandedIsland(
             LevelBars(playing = playback.playing, color = accent, modifier = Modifier.size(width = 22.dp, height = 20.dp))
         }
 
-        if (line != null) {
-            AnimatedContent(
-                targetState = line,
-                transitionSpec = { fadeIn(tween(250)) togetherWith fadeOut(tween(150)) },
-                label = "islandLyric",
-                modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
-            ) { text ->
-                Text(
-                    text = text,
-                    color = Color.White,
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.Medium,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
+        IslandLyrics(
+            lines = lines,
+            position = playback.position,
+            lookingUp = lookingUp && lyrics == null,
+            modifier = Modifier.fillMaxWidth().padding(top = 10.dp).height(LyricsHeight),
+        )
 
         val progress =
             dragFraction ?: if (playback.duration > 0) (playback.position.toFloat() / playback.duration).coerceIn(0f, 1f) else 0f
@@ -388,6 +454,60 @@ private fun ExpandedIsland(
                 service.skip(forward = true)
             }
             IslandButton(R.drawable.close, Color.White.copy(alpha = 0.7f)) { collapse() }
+        }
+    }
+}
+
+/** Previous, current and next synced line. The current one is bright and the block rolls up on each change. */
+@Composable
+private fun IslandLyrics(
+    lines: List<LyricsEntry>,
+    position: Long,
+    lookingUp: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    Box(contentAlignment = Alignment.CenterStart, modifier = modifier) {
+        if (lines.isEmpty()) {
+            Text(
+                text = stringResource(if (lookingUp) R.string.dynamic_island_lyrics_loading else R.string.dynamic_island_lyrics_none),
+                color = Color.White.copy(alpha = 0.5f),
+                fontSize = 13.sp,
+            )
+            return@Box
+        }
+        val index = LyricsUtils.findCurrentLineIndex(lines, position)
+        AnimatedContent(
+            targetState = index,
+            transitionSpec = {
+                (slideInVertically(tween(280)) { it / 3 } + fadeIn(tween(280))) togetherWith
+                    (slideOutVertically(tween(180)) { -it / 3 } + fadeOut(tween(180)))
+            },
+            label = "islandLyrics",
+        ) { current ->
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Text(
+                    text = lines.getOrNull(current - 1)?.text.orEmpty(),
+                    color = Color.White.copy(alpha = 0.38f),
+                    fontSize = 13.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = lines.getOrNull(current)?.text?.ifBlank { "♪" } ?: "",
+                    color = Color.White,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = lines.getOrNull(current + 1)?.text.orEmpty(),
+                    color = Color.White.copy(alpha = 0.38f),
+                    fontSize = 13.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
     }
 }

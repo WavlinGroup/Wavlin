@@ -1277,4 +1277,12 @@
     <string name="dynamic_island_permission">Allow Wavlin to display over other apps</string>
     <string name="dynamic_island_permission_message">Turn on \"Display over other apps\" for Wavlin so the island can show.</string>
     <string name="dynamic_island_allow">Allow</string>
+    <string name="dynamic_island_camera">Camera placement</string>
+    <string name="dynamic_island_camera_off">Turn on the Wavlin accessibility service to put the island around the front camera. It only draws the island.</string>
+    <string name="dynamic_island_camera_on">On: the island sits around the front camera</string>
+    <string name="dynamic_island_hide_landscape">Hide in landscape</string>
+    <string name="dynamic_island_hide_landscape_desc">Keep the island away from games and videos</string>
+    <string name="dynamic_island_lyrics_loading">Looking for lyrics…</string>
+    <string name="dynamic_island_lyrics_none">No synced lyrics for this song</string>
+    <string name="island_accessibility_description">Lets Wavlin draw the now-playing island around the front camera. It does not read your screen and listens to no events.</string>
 </resources>
