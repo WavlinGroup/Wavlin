@@ -219,23 +219,10 @@ fun SearchScreen(
         }
     }
 
-    // The dynamic island shows voice search when it can, and sends its taps back here.
+    // The dynamic island shows voice search when it can, so the dialog stays out of the way then.
     val voiceInIsland by VoiceSearchHub.islandReady.collectAsStateWithLifecycle()
-    LaunchedEffect(Unit) { VoiceSearchHub.retry.collect { startVoiceSearch() } }
-    LaunchedEffect(Unit) { VoiceSearchHub.cancel.collect { voiceSearch.dismiss() } }
 
-    LaunchedEffect(voiceState) {
-        val found = voiceState as? VoiceSearchState.Found ?: return@LaunchedEffect
-        val song = found.song
-        playerConnection?.playQueue(
-            if (autoRadioQueue) {
-                YouTubeQueue.radio(song.toMediaMetadata())
-            } else {
-                ListQueue(title = song.title, items = listOf(song.toMediaItem()))
-            },
-        )
-        voiceSearch.dismiss()
-    }
+    // The music service plays the song voice search found, so it also works when started from the island.
 
     fun handleSearch(searchQuery: String) {
         if (searchQuery.isEmpty()) {

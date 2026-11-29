@@ -98,6 +98,7 @@ import com.wavlin.music.integration.lyrics.LyricsEntry
 import com.wavlin.music.integration.lyrics.LyricsUtils
 import com.wavlin.music.models.MediaMetadata
 import com.wavlin.music.playback.MusicService
+import com.wavlin.music.ui.state.VoiceSearchController
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -420,7 +421,14 @@ private fun ExpandedIsland(
             if (lyricsMode) {
                 LyricsMode(service, song, playback, lines, lookingUp && lyrics == null, topPadding, touch)
             } else {
-                PlayerMode(service, song, playback, accent, topPadding, touch, onOpenApp, onClose = { collapse() })
+                PlayerMode(
+                    service, song, playback, accent, topPadding, touch, onOpenApp,
+                    onClose = { collapse() },
+                    onVoice = {
+                        collapse()
+                        VoiceSearchController.get(service).startFromIsland()
+                    },
+                )
             }
         }
 
@@ -453,6 +461,7 @@ private fun PlayerMode(
     onTouch: () -> Unit,
     onOpenApp: () -> Unit,
     onClose: () -> Unit,
+    onVoice: () -> Unit,
 ) {
     val dbSong by remember(song.id) { service.database.song(song.id) }.collectAsStateWithLifecycle(initialValue = null)
     val liked = dbSong?.song?.liked == true
@@ -494,12 +503,20 @@ private fun PlayerMode(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.fillMaxWidth(),
         ) {
-            IslandButton(if (liked) R.drawable.favorite else R.drawable.favorite_border, if (liked) Color(0xFFFF453A) else Color.White) {
+            IslandButton(
+                if (liked) R.drawable.favorite else R.drawable.favorite_border,
+                if (liked) Color(0xFFFF453A) else Color.White,
+                buttonSize = 46.dp,
+            ) {
                 onTouch()
                 service.toggleLike()
             }
-            TransportButtons(service, playback, onTouch)
-            IslandButton(R.drawable.close, Color.White.copy(alpha = 0.7f)) { onClose() }
+            TransportButtons(service, playback, onTouch, buttonSize = 46.dp)
+            IslandButton(R.drawable.mic, Color.White, buttonSize = 46.dp) {
+                onTouch()
+                onVoice()
+            }
+            IslandButton(R.drawable.close, Color.White.copy(alpha = 0.7f), buttonSize = 46.dp) { onClose() }
         }
     }
 }
