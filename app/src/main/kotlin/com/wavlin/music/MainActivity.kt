@@ -1649,6 +1649,7 @@ class MainActivity : ComponentActivity() {
                     BottomSheetMenu(
                         state = LocalMenuState.current,
                         modifier = Modifier.align(Alignment.BottomCenter),
+                        playerExpanded = playerBottomSheetState.isExpanded,
                     )
 
                     BottomSheetPage(

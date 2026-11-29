@@ -72,14 +72,19 @@ fun NewActionButton(
         }
     }
 
+    val glass = LocalInGlassSheet.current && backgroundColor == MaterialTheme.colorScheme.surfaceVariant
+
     Card(
         modifier =
             modifier
                 .clickable(enabled = enabled) { performAction = true },
+        border = if (glass) glassPaneBorder() else null,
         colors =
-            CardDefaults.cardColors(
-                containerColor = animatedBackground,
-            ),
+            if (glass) {
+                glassPaneColors()
+            } else {
+                CardDefaults.cardColors(containerColor = animatedBackground)
+            },
         shape = RoundedCornerShape(16.dp),
         elevation =
             CardDefaults.cardElevation(),

@@ -155,6 +155,8 @@ fun BottomSheetMenu(
     modifier: Modifier = Modifier,
     state: MenuState,
     background: Color = MaterialTheme.colorScheme.surface.copy(alpha = 0.85f),
+    /** The expanded player covers the pages, so its menus must refract the player background instead. */
+    playerExpanded: Boolean = false,
 ) {
     val focusManager = LocalFocusManager.current
     // Tall content (the share card) skips the half-height stop and opens fully; the state is keyed on it.
@@ -164,10 +166,12 @@ fun BottomSheetMenu(
     // depends on late-measured content) and the content sits at the bottom of it.
     val wrapContent = state.expandFully
     val appleSheet = LocalInterfaceAppleMusic.current
-    // The player menu (opened with a height fraction) gets real liquid glass over the player background.
-    val playerGlassBackdrop = LocalPlayerGlassBackdrop.current
-    if (appleSheet && state.heightFraction < 1f && playerGlassBackdrop != null) {
-        AppleGlassMenuSheet(state = state, backdrop = playerGlassBackdrop)
+    // A ModalBottomSheet is its own window and cannot sample the screen, so Apple Music menus are drawn in
+    // the main composition where real liquid glass can refract what is behind them.
+    val glassSource =
+        if (playerExpanded || state.heightFraction < 1f) LocalPlayerGlassBackdrop.current else LocalGlassBackdrop.current
+    if (appleSheet && !state.expandFully && glassSource != null) {
+        AppleGlassMenuSheet(state = state, backdrop = glassSource)
         return
     }
     val sheetCorner = if (com.wavlin.music.ui.style.LocalWavlinLayout.current) 30.dp else if (appleSheet) 22.dp else 28.dp

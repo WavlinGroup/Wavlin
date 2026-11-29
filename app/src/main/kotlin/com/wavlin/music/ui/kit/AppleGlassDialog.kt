@@ -5,6 +5,23 @@
 
 package com.wavlin.music.ui.kit
 
+import kotlinx.coroutines.launch
+import androidx.compose.ui.unit.Velocity
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.animation.core.animate
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -171,8 +188,11 @@ fun AppleGlassAccountOverlay(
     }
 }
 
+/** True inside the liquid glass menu sheet, so menu cards turn into clear panes instead of grey blocks. */
+val LocalInGlassSheet = staticCompositionLocalOf { false }
+
 /**
- * Apple Music style player menu (the 3-dots sheet).
+ * Apple Music style menu sheet.
  *
  * Same idea as [AppleGlassAccountOverlay]: a ModalBottomSheet is its own window and cannot sample anything,
  * so this sheet is drawn in the main composition, above the expanded player, and refracts [backdrop]
@@ -185,12 +205,53 @@ fun AppleGlassMenuSheet(
     backdrop: LayerBackdrop,
 ) {
     val shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
-    BackHandler(enabled = state.isVisible) { state.dismiss() }
+    // Registered only while open, so it is newer than the player's and the page's back handlers.
+    if (state.isVisible) {
+        BackHandler { state.dismiss() }
+    }
+
+    var dragOffset by remember { mutableFloatStateOf(0f) }
+    val scope = rememberCoroutineScope()
+    val dismissDistance = with(LocalDensity.current) { 110.dp.toPx() }
+
+    fun settle(velocity: Float) {
+        if (dragOffset > dismissDistance || (dragOffset > 0f && velocity > 1200f)) {
+            state.dismiss()
+        } else if (dragOffset > 0f) {
+            scope.launch { animate(dragOffset, 0f) { value, _ -> dragOffset = value } }
+        }
+    }
+
+    // Pulling down past the top of the menu list drags the sheet; pushing back up returns it first.
+    val sheetScroll =
+        remember(state) {
+            object : NestedScrollConnection {
+                override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                    if (available.y >= 0f || dragOffset <= 0f) return Offset.Zero
+                    val used = maxOf(available.y, -dragOffset)
+                    dragOffset += used
+                    return Offset(0f, used)
+                }
+
+                override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+                    if (available.y <= 0f || source != NestedScrollSource.UserInput) return Offset.Zero
+                    dragOffset += available.y
+                    return Offset(0f, available.y)
+                }
+
+                override suspend fun onPreFling(available: Velocity): Velocity {
+                    if (dragOffset <= 0f) return Velocity.Zero
+                    settle(available.y)
+                    return available
+                }
+            }
+        }
 
     val sheetProgress = remember { Animatable(0f) }
     var sheetComposed by remember { mutableStateOf(false) }
     LaunchedEffect(state.isVisible) {
         if (state.isVisible) {
+            dragOffset = 0f
             sheetComposed = true
             // Two frames to compose and measure the menu while it is still off screen, so that work is not
             // charged to the first frames of the slide (which made the animation jump).
@@ -209,7 +270,7 @@ fun AppleGlassMenuSheet(
                 modifier = Modifier
                     .fillMaxSize()
                     .graphicsLayer { alpha = sheetProgress.value }
-                    .background(Color.Black.copy(alpha = 0.35f))
+                    .background(Color.Black.copy(alpha = 0.25f))
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
@@ -224,11 +285,24 @@ fun AppleGlassMenuSheet(
                     .layout { measurable, constraints ->
                         val placeable = measurable.measure(constraints)
                         layout(placeable.width, placeable.height) {
-                            placeable.place(0, ((1f - sheetProgress.value) * placeable.height).roundToInt())
+                            placeable.place(0, ((1f - sheetProgress.value) * placeable.height + dragOffset).roundToInt())
                         }
                     }
                     .fillMaxWidth()
-                    .fillMaxHeight(state.heightFraction)
+                    // The player menu keeps its fixed height; other menus are as tall as their content.
+                    .then(
+                        if (state.heightFraction < 1f) {
+                            Modifier.fillMaxHeight(state.heightFraction)
+                        } else {
+                            Modifier.heightIn(max = LocalConfiguration.current.screenHeightDp.dp * 0.85f)
+                        },
+                    )
+                    .nestedScroll(sheetScroll)
+                    .draggable(
+                        orientation = Orientation.Vertical,
+                        state = rememberDraggableState { dragOffset = (dragOffset + it).coerceAtLeast(0f) },
+                        onDragStopped = { settle(it) },
+                    )
                     .clip(shape)
                     // Swallow taps so they don't reach the dismiss scrim.
                     .clickable(
@@ -247,9 +321,11 @@ fun AppleGlassMenuSheet(
                         .appleGlass(
                             shape,
                             if (LocalPinkLilyTheme.current) pinkLilyHazeStyle() else HazeMaterials.thin(),
-                            tintAlpha = if (LocalPinkLilyTheme.current) 0.5f else 0.4f,
+                            tintAlpha = if (LocalPinkLilyTheme.current) 0.5f else 0.34f,
                             backdrop = backdrop,
-                            lensEnabled = false,
+                            // The offscreen layer above caches the lens, so it is not re-run while the list scrolls.
+                            lensEnabled = LocalLensEnabled.current,
+                            saturation = 1.5f,
                         )
                         .then(
                             if (LocalPinkLilyTheme.current) {
@@ -259,7 +335,7 @@ fun AppleGlassMenuSheet(
                             },
                         ),
                 )
-                Column(modifier = Modifier.fillMaxSize()) {
+                Column(modifier = Modifier.fillMaxWidth()) {
                 Box(
                     modifier = Modifier
                         .align(Alignment.CenterHorizontally)
@@ -269,7 +345,11 @@ fun AppleGlassMenuSheet(
                         .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)),
                 )
                 // Content must not try to glass itself against the screen backdrop.
-                CompositionLocalProvider(LocalGlassBackdrop provides null) {
+                CompositionLocalProvider(
+                    LocalGlassBackdrop provides null,
+                    LocalInGlassSheet provides true,
+                    LocalContentColor provides MaterialTheme.colorScheme.onSurface,
+                ) {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()

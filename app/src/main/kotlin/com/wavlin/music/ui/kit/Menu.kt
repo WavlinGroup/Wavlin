@@ -5,6 +5,8 @@
 
 package com.wavlin.music.ui.kit
 
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -61,12 +63,14 @@ fun Material3MenuGroup(
                     Material3MenuItemRow(item = item)
                 }
             } else {
+                val glass = LocalInGlassSheet.current && item.cardColors == null
                 Card(
                     modifier = Modifier
                         .fillMaxWidth()
                         .animateContentSize(),
                     shape = shape,
-                    colors = item.cardColors ?: CardDefaults.cardColors(
+                    border = if (glass) glassPaneBorder() else null,
+                    colors = item.cardColors ?: if (glass) glassPaneColors() else CardDefaults.cardColors(
                         containerColor = if (wavlinLayout) {
                             MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.6f)
                         } else {
@@ -80,6 +84,21 @@ fun Material3MenuGroup(
             }
         }
     }
+}
+
+/** Clear fill of a card lying on the glass sheet, so the refracted background stays visible through it. */
+@Composable
+internal fun glassPaneColors() =
+    CardDefaults.cardColors(
+        containerColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.07f),
+        contentColor = MaterialTheme.colorScheme.onSurface,
+    )
+
+/** Rim light of a card on the glass sheet: bright on the upper edge, faint below. */
+@Composable
+internal fun glassPaneBorder(): BorderStroke {
+    val light = MaterialTheme.colorScheme.onSurface
+    return BorderStroke(0.75.dp, Brush.verticalGradient(listOf(light.copy(alpha = 0.28f), light.copy(alpha = 0.05f))))
 }
 
 @Composable
