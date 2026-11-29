@@ -173,7 +173,7 @@ class DynamicIslandOverlay(
                 setViewTreeLifecycleOwner(newOwner)
                 setViewTreeSavedStateRegistryOwner(newOwner)
                 setOnTouchListener { _, event ->
-                    if (event.action == MotionEvent.ACTION_OUTSIDE) setExpanded(false)
+                    if (event.action == MotionEvent.ACTION_OUTSIDE) changeExpanded(false)
                     false
                 }
                 setContent {
@@ -182,7 +182,7 @@ class DynamicIslandOverlay(
                             service = service,
                             layout = newPlacement.layout,
                             expanded = expanded,
-                            onExpandedChange = ::setExpanded,
+                            onExpandedChange = ::changeExpanded,
                             onOpenApp = ::openApp,
                         )
                     }
@@ -220,7 +220,7 @@ class DynamicIslandOverlay(
      * Opening grows the window first, then plays the animation. Closing plays it first, then shrinks.
      * The card closing by its own idle timer comes through here too.
      */
-    private fun setExpanded(open: Boolean) {
+    private fun changeExpanded(open: Boolean) {
         val current = view ?: return
         shrinkJob?.cancel()
         if (open) {
@@ -340,7 +340,7 @@ class DynamicIslandOverlay(
     }
 
     private fun openApp() {
-        setExpanded(false)
+        changeExpanded(false)
         runCatching {
             service.startActivity(
                 Intent(service, MainActivity::class.java)
