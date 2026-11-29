@@ -5,6 +5,11 @@
 
 package com.wavlin.music.ui.pages.search
 
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
 import com.wavlin.music.ui.pages.home.stageSubtitle
 import com.wavlin.music.ui.pages.home.StageShape
 import com.wavlin.music.ui.pages.home.StageCard
@@ -520,41 +525,58 @@ fun OnlineSearchResult(
                                 NavigationTitle(summary.title)
                             }
 
-                            // The Top result is one large cover card, like Keep listening on Home; the rest stay as rows.
-                            val topItem = if (summaryIndex == 0) shelfItems.firstOrNull() else null
-                            if (topItem != null) {
-                                item(key = "top_result_card/${topItem.id}") {
-                                    StageCard(
-                                        title = topItem.title,
-                                        subtitle = topItem.stageSubtitle(),
-                                        thumbnailUrl = topItem.thumbnail,
-                                        active =
-                                            when (topItem) {
-                                                is SongItem -> mediaMetadata?.id == topItem.id
-                                                is AlbumItem -> mediaMetadata?.album?.id == topItem.id
-                                                is EpisodeItem -> mediaMetadata?.id == topItem.id
-                                                else -> false
-                                            },
-                                        isPlaying = isPlaying,
-                                        modifier =
-                                            Modifier
-                                                .padding(horizontal = 16.dp, vertical = 4.dp)
-                                                .fillMaxWidth()
-                                                .aspectRatio(1.25f)
-                                                .clip(StageShape)
-                                                .combinedClickable(
-                                                    onClick = { ytItemClick(topItem) },
-                                                    onLongClick = { ytItemLongClick(topItem) },
-                                                ).animateItem(),
-                                    )
+                            // Every Top result item is a cover card, like Keep listening on Home. The same title and artist
+                            // only gets one card. One card is full width; several form a row you swipe through.
+                            val topCards =
+                                if (summaryIndex == 0) {
+                                    shelfItems
+                                        .distinctBy { "${it.title.trim().lowercase()}|${it.stageSubtitle().orEmpty().trim().lowercase()}" }
+                                        .take(10)
+                                } else {
+                                    emptyList()
                                 }
+                            if (topCards.isNotEmpty()) {
+                                item(key = "top_result_cards") {
+                                    val screenWidth = LocalConfiguration.current.screenWidthDp.dp
+                                    val single = topCards.size == 1
+                                    val cardWidth = if (single) screenWidth - 32.dp else minOf(screenWidth - 72.dp, 300.dp)
+                                    LazyRow(
+                                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                    ) {
+                                        items(topCards, key = { "top_card/${it.id}" }) { card ->
+                                            StageCard(
+                                                title = card.title,
+                                                subtitle = card.stageSubtitle(),
+                                                thumbnailUrl = card.thumbnail,
+                                                active =
+                                                    when (card) {
+                                                        is SongItem -> mediaMetadata?.id == card.id
+                                                        is AlbumItem -> mediaMetadata?.album?.id == card.id
+                                                        is EpisodeItem -> mediaMetadata?.id == card.id
+                                                        else -> false
+                                                    },
+                                                isPlaying = isPlaying,
+                                                modifier =
+                                                    Modifier
+                                                        .width(cardWidth)
+                                                        .aspectRatio(if (single) 1.25f else 0.95f)
+                                                        .clip(StageShape)
+                                                        .combinedClickable(
+                                                            onClick = { ytItemClick(card) },
+                                                            onLongClick = { ytItemLongClick(card) },
+                                                        ),
+                                            )
+                                        }
+                                    }
+                                }
+                            } else {
+                                itemsIndexed(
+                                    items = shelfItems,
+                                    key = { index, item -> "${summary.title}/${item.id}/$index" },
+                                    itemContent = { index, item -> ytItemContent(item) },
+                                )
                             }
-
-                            itemsIndexed(
-                                items = if (topItem != null) shelfItems.drop(1) else shelfItems,
-                                key = { index, item -> "${summary.title}/${item.id}/$index" },
-                                itemContent = { index, item -> ytItemContent(item) },
-                            )
                         }
 
                         if (searchSummary?.summaries?.isEmpty() == true) {

@@ -305,7 +305,7 @@ inline fun ListItem(
 ) {
     val wavlinLayout = com.wavlin.music.ui.style.LocalWavlinLayout.current
     val accent = MaterialTheme.colorScheme.primary
-    val rowShape = if (wavlinLayout) com.wavlin.music.ui.style.WavlinShapes.medium else RoundedCornerShape(8.dp)
+    val rowShape = if (wavlinLayout) RoundedCornerShape(20.dp) else RoundedCornerShape(8.dp)
     val highlight: Color? = when {
         isActive && isSelected == true -> accent.copy(alpha = 0.4f)
         isActive -> if (wavlinLayout) accent.copy(alpha = 0.14f) else MaterialTheme.colorScheme.secondaryContainer
@@ -314,7 +314,7 @@ inline fun ListItem(
     }
     // Over the moving backdrop each row becomes a soft glass card, so text stays readable on any colour.
     val glassRow = wavlinLayout && LocalAmbientBackdrop.current
-    val glassFill = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.42f)
+    val frostOnSurface = MaterialTheme.colorScheme.onSurface
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier
@@ -324,7 +324,16 @@ inline fun ListItem(
                 if (highlight != null) {
                     Modifier.clip(rowShape).background(highlight)
                 } else if (glassRow) {
-                    Modifier.wavlinPanel(rowShape, glassFill)
+                    // Frosted row: a neutral, top-lit tint and a hairline rim. It samples nothing, so it scrolls cheaply and
+                    // never takes on the backdrop colour; the real glass stays on the dock, mini player and buttons.
+                    Modifier
+                        .clip(rowShape)
+                        .background(Brush.verticalGradient(listOf(frostOnSurface.copy(alpha = 0.10f), frostOnSurface.copy(alpha = 0.05f))))
+                        .border(
+                            0.5.dp,
+                            Brush.verticalGradient(listOf(frostOnSurface.copy(alpha = 0.16f), frostOnSurface.copy(alpha = 0.03f))),
+                            rowShape,
+                        )
                 } else {
                     Modifier
                 }
