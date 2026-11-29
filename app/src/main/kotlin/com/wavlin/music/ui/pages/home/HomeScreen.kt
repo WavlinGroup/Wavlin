@@ -1530,7 +1530,7 @@ fun HomeScreen(
             val topScrimColor = MaterialTheme.colorScheme.background
             val topScrimHeight =
                 WindowInsets.statusBars.getTop(LocalDensity.current) +
-                    with(LocalDensity.current) { (com.wavlin.music.core.config.AppBarHeight + 12.dp).toPx() }
+                    with(LocalDensity.current) { 22.dp.toPx() }
             LazyColumn(
                 state = lazylistState,
                 modifier =
@@ -1563,8 +1563,8 @@ fun HomeScreen(
                                         drawRect(
                                             brush =
                                                 Brush.verticalGradient(
-                                                    0f to topScrimColor.copy(alpha = 0.94f * fade),
-                                                    0.7f to topScrimColor.copy(alpha = 0.9f * fade),
+                                                    0f to topScrimColor.copy(alpha = 0.9f * fade),
+                                                    0.55f to topScrimColor.copy(alpha = 0.7f * fade),
                                                     1f to topScrimColor.copy(alpha = 0f),
                                                     endY = topScrimHeight.toFloat(),
                                                 ),

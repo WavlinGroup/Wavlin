@@ -1770,6 +1770,8 @@ fun BoxScope.OverlayPlayButton(
     visible: Boolean
 ) {
     val wavlin = com.wavlin.music.ui.style.LocalWavlinLayout.current
+    // In the Wavlin layout only the Keep listening cards carry a play button; shelf covers stay clean and open on tap.
+    if (wavlin) return
     AnimatedVisibility(
         visible = visible,
         enter = fadeIn(),
@@ -1833,6 +1835,7 @@ fun BoxScope.AlbumPlayButton(
     visible: Boolean,
     onClick: () -> Unit,
 ) {
+    if (com.wavlin.music.ui.style.LocalWavlinLayout.current) return
     AnimatedVisibility(
         visible = visible,
         enter = fadeIn(),
