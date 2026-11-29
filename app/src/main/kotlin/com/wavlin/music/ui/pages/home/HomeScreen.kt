@@ -5,6 +5,7 @@
 
 package com.wavlin.music.ui.pages.home
 
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.drawBehind
 import com.wavlin.music.ui.state.MoodAndGenresViewModel

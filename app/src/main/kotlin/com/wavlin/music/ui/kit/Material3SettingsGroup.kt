@@ -392,7 +392,7 @@ fun Material3SettingsTiles(
     modifier: Modifier = Modifier,
 ) {
     if (!com.wavlin.music.ui.style.LocalWavlinLayout.current) {
-        Material3SettingsGroup(title = title, items = items, modifier = modifier)
+        Box(modifier) { Material3SettingsGroup(title = title, items = items) }
         return
     }
     val apple = LocalInterfaceAppleMusic.current
