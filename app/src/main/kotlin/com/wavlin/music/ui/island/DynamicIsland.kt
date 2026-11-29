@@ -241,8 +241,8 @@ internal fun DynamicIsland(
         label = "islandAlpha",
     ) { if (it) 1f else 0f }
 
-    // The small pill is solid black so the status bar behind it cannot show through; only the card is see-through.
-    val surfaceAlpha = SurfaceAlpha + (1f - SurfaceAlpha) * (1f - expandedAlpha)
+    // The small floating pill is solid black so the status bar behind it cannot show through. The card and the landscape notch stay see-through.
+    val surfaceAlpha = if (layout.notch) SurfaceAlpha else SurfaceAlpha + (1f - SurfaceAlpha) * (1f - expandedAlpha)
 
     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         Box(

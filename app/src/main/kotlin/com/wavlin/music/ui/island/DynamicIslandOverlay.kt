@@ -66,7 +66,10 @@ private const val CollapseSettleMs = 450L
 private const val CameraMarginDp = 5
 
 /** Space above and below the camera cutout. Smaller than the sideways space to keep the pill low in height. */
-private const val CameraVerticalMarginDp = 3
+private const val CameraVerticalMarginDp = 1
+
+/** Free space kept above the floating pill, so it does not sit glued to the top edge. */
+private const val CompactTopGapDp = 4
 
 /**
  * Shows the now-playing island in system overlay windows while Wavlin is in the background.
@@ -412,8 +415,8 @@ class DynamicIslandOverlay(
         }
 
         val margin = CameraVerticalMarginDp * density
-        val yPx = if (landscape) 0f else max(0f, hole.top - margin)
-        val heightPx = max(30 * density, hole.bottom + margin - yPx)
+        val yPx = if (landscape) 0f else max(CompactTopGapDp * density, hole.top - margin)
+        val heightPx = max(26 * density, hole.bottom + margin - yPx)
         val cameraGap = (hole.width() / density).dp + (2 * CameraMarginDp + 4).dp
         val topInset = ((hole.bottom + margin - yPx) / density).dp + 2.dp
         // The open card sits a little below the top edge. The notch in landscape stays flush.
