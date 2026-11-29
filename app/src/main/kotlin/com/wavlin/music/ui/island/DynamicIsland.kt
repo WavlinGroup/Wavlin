@@ -36,6 +36,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.foundation.layout.wrapContentHeight
@@ -111,10 +112,9 @@ private const val SwipeThreshold = 60f
 private val CompactChrome = 61.dp
 private val DefaultCameraGap = 76.dp
 private val ExpandedMaxWidth = 400.dp
-private val LyricsHeight = 84.dp
 
-/** Header 56 + lyrics 10 + 84 + seek row 34 + buttons 52 + vertical padding 28. */
-private val ExpandedBodyHeight = 264.dp
+/** Same height in player and lyrics mode, so switching modes never moves the window. */
+private val ExpandedBodyHeight = 200.dp
 
 /** Fixed sizes of the island in both states, so the window never has to resize while it animates. */
 internal data class IslandLayout(
@@ -306,8 +306,6 @@ private fun ExpandedIsland(
         collapse()
     }
 
-    val dbSong by remember(song.id) { service.database.song(song.id) }.collectAsStateWithLifecycle(initialValue = null)
-    val liked = dbSong?.song?.liked == true
     val lyrics by remember(song.id) { service.database.lyrics(song.id) }.collectAsStateWithLifecycle(initialValue = null)
     val lines =
         remember(lyrics?.lyrics) {
@@ -337,15 +335,18 @@ private fun ExpandedIsland(
         }
     }
 
-    var dragFraction by remember(song.id) { mutableStateOf<Float?>(null) }
+    var showLyrics by remember { mutableStateOf(false) }
     var dragUp by remember { mutableFloatStateOf(0f) }
+    val touch: () -> Unit = { touches++ }
+    val topPadding = 14.dp + layout.expandedTopInset
 
-    Column(
+    Box(
         modifier =
             modifier
                 .requiredWidth(layout.expandedWidth)
                 // Measured at full height so the content never squeezes while the surface is still growing.
                 .wrapContentHeight(Alignment.Top, unbounded = true)
+                .height(layout.expandedHeight)
                 .pointerInput(Unit) {
                     detectDragGestures(
                         onDragStart = {
@@ -357,9 +358,58 @@ private fun ExpandedIsland(
                         change.consume()
                         dragUp += amount.y
                     }
-                }.padding(start = 18.dp, end = 18.dp, top = 14.dp + layout.expandedTopInset, bottom = 14.dp),
+                },
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        AnimatedContent(
+            targetState = showLyrics,
+            transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(160)) },
+            label = "islandMode",
+            modifier = Modifier.fillMaxSize(),
+        ) { lyricsMode ->
+            if (lyricsMode) {
+                LyricsMode(service, song, playback, lines, lookingUp && lyrics == null, topPadding, touch)
+            } else {
+                PlayerMode(service, song, playback, accent, topPadding, touch, onOpenApp, onClose = { collapse() })
+            }
+        }
+
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier =
+                Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(top = topPadding, end = 16.dp)
+                    .size(36.dp)
+                    .clip(CircleShape)
+                    .background(Color.White)
+                    .clickable {
+                        touches++
+                        showLyrics = !showLyrics
+                    },
+        ) {
+            Icon(painter = painterResource(R.drawable.lyrics), contentDescription = null, tint = Color.Black, modifier = Modifier.size(20.dp))
+        }
+    }
+}
+
+@Composable
+private fun PlayerMode(
+    service: MusicService,
+    song: MediaMetadata,
+    playback: Playback,
+    accent: Color,
+    topPadding: Dp,
+    onTouch: () -> Unit,
+    onOpenApp: () -> Unit,
+    onClose: () -> Unit,
+) {
+    val dbSong by remember(song.id) { service.database.song(song.id) }.collectAsStateWithLifecycle(initialValue = null)
+    val liked = dbSong?.song?.liked == true
+    Column(
+        verticalArrangement = Arrangement.SpaceBetween,
+        modifier = Modifier.fillMaxSize().padding(start = 18.dp, end = 18.dp, top = topPadding, bottom = 14.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(end = 46.dp)) {
             AsyncImage(
                 model = song.thumbnailUrl,
                 contentDescription = null,
@@ -386,51 +436,7 @@ private fun ExpandedIsland(
             LevelBars(playing = playback.playing, color = accent, modifier = Modifier.size(width = 22.dp, height = 20.dp))
         }
 
-        IslandLyrics(
-            lines = lines,
-            position = playback.position,
-            lookingUp = lookingUp && lyrics == null,
-            modifier = Modifier.fillMaxWidth().padding(top = 10.dp).height(LyricsHeight),
-        )
-
-        val progress =
-            dragFraction ?: if (playback.duration > 0) (playback.position.toFloat() / playback.duration).coerceIn(0f, 1f) else 0f
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 6.dp)) {
-            TimeLabel(makeTimeString((progress * playback.duration).toLong()))
-            Canvas(
-                modifier =
-                    Modifier
-                        .weight(1f)
-                        .height(28.dp)
-                        .padding(horizontal = 10.dp)
-                        .pointerInput(song.id, playback.duration) {
-                            detectTapGestures { offset ->
-                                touches++
-                                service.seekToFraction(offset.x / size.width, playback.duration)
-                            }
-                        }.pointerInput(song.id, playback.duration) {
-                            detectHorizontalDragGestures(
-                                onDragStart = { dragFraction = (it.x / size.width).coerceIn(0f, 1f) },
-                                onDragEnd = {
-                                    dragFraction?.let { service.seekToFraction(it, playback.duration) }
-                                    dragFraction = null
-                                },
-                                onDragCancel = { dragFraction = null },
-                            ) { change, _ ->
-                                change.consume()
-                                touches++
-                                dragFraction = (change.position.x / size.width).coerceIn(0f, 1f)
-                            }
-                        },
-            ) {
-                val thickness = if (dragFraction != null) 8.dp.toPx() else 5.dp.toPx()
-                val top = (size.height - thickness) / 2
-                val radius = CornerRadius(thickness / 2)
-                drawRoundRect(Color.White.copy(alpha = 0.22f), Offset(0f, top), Size(size.width, thickness), radius)
-                drawRoundRect(Color.White, Offset(0f, top), Size(size.width * progress, thickness), radius)
-            }
-            TimeLabel("-" + makeTimeString(((1f - progress) * playback.duration).toLong()))
-        }
+        SeekRow(service, song, playback, onTouch)
 
         Row(
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -438,27 +444,159 @@ private fun ExpandedIsland(
             modifier = Modifier.fillMaxWidth(),
         ) {
             IslandButton(if (liked) R.drawable.favorite else R.drawable.favorite_border, if (liked) Color(0xFFFF453A) else Color.White) {
-                touches++
+                onTouch()
                 service.toggleLike()
             }
-            IslandButton(R.drawable.skip_previous) {
-                touches++
-                service.skip(forward = false)
-            }
-            IslandButton(if (playback.playing) R.drawable.pause else R.drawable.play, size = 34) {
-                touches++
-                service.togglePlayback()
-            }
-            IslandButton(R.drawable.skip_next) {
-                touches++
-                service.skip(forward = true)
-            }
-            IslandButton(R.drawable.close, Color.White.copy(alpha = 0.7f)) { collapse() }
+            TransportButtons(service, playback, onTouch)
+            IslandButton(R.drawable.close, Color.White.copy(alpha = 0.7f)) { onClose() }
         }
     }
 }
 
-/** Previous, current and next synced line. The current one is bright and the block rolls up on each change. */
+/** Big cover fading into black on the left with title, seek bar and controls, synced lyrics on the right. */
+@Composable
+private fun LyricsMode(
+    service: MusicService,
+    song: MediaMetadata,
+    playback: Playback,
+    lines: List<LyricsEntry>,
+    lookingUp: Boolean,
+    topPadding: Dp,
+    onTouch: () -> Unit,
+) {
+    Box(modifier = Modifier.fillMaxSize()) {
+        Box(modifier = Modifier.fillMaxHeight().fillMaxWidth(0.6f)) {
+            AsyncImage(
+                model = song.thumbnailUrl,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+            )
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .background(Brush.horizontalGradient(0f to Color.Black.copy(alpha = 0.1f), 0.55f to Color.Black.copy(alpha = 0.55f), 1f to Color.Black)),
+            )
+            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.45f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.75f))))
+        }
+
+        Column(
+            verticalArrangement = Arrangement.SpaceBetween,
+            modifier = Modifier.fillMaxHeight().fillMaxWidth(0.5f).padding(start = 18.dp, end = 4.dp, top = topPadding, bottom = 8.dp),
+        ) {
+            Column {
+                Text(
+                    text = song.title,
+                    color = Color.White,
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = song.artists.joinToArtistString(" ${stringResource(R.string.and)} ") { it.name },
+                    color = Color.White.copy(alpha = 0.6f),
+                    fontSize = 13.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Column {
+                SeekRow(service, song, playback, onTouch)
+                Row(
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    TransportButtons(service, playback, onTouch, buttonSize = 44.dp)
+                }
+            }
+        }
+
+        IslandLyrics(
+            lines = lines,
+            position = playback.position,
+            lookingUp = lookingUp,
+            modifier =
+                Modifier
+                    .align(Alignment.CenterEnd)
+                    .fillMaxHeight()
+                    .fillMaxWidth(0.46f)
+                    .padding(start = 4.dp, end = 16.dp, top = topPadding + 40.dp, bottom = 14.dp),
+        )
+    }
+}
+
+@Composable
+private fun SeekRow(
+    service: MusicService,
+    song: MediaMetadata,
+    playback: Playback,
+    onTouch: () -> Unit,
+) {
+    var dragFraction by remember(song.id) { mutableStateOf<Float?>(null) }
+    val progress =
+        dragFraction ?: if (playback.duration > 0) (playback.position.toFloat() / playback.duration).coerceIn(0f, 1f) else 0f
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        TimeLabel(makeTimeString((progress * playback.duration).toLong()))
+        Canvas(
+            modifier =
+                Modifier
+                    .weight(1f)
+                    .height(28.dp)
+                    .padding(horizontal = 10.dp)
+                    .pointerInput(song.id, playback.duration) {
+                        detectTapGestures { offset ->
+                            onTouch()
+                            service.seekToFraction(offset.x / size.width, playback.duration)
+                        }
+                    }.pointerInput(song.id, playback.duration) {
+                        detectHorizontalDragGestures(
+                            onDragStart = { dragFraction = (it.x / size.width).coerceIn(0f, 1f) },
+                            onDragEnd = {
+                                dragFraction?.let { service.seekToFraction(it, playback.duration) }
+                                dragFraction = null
+                            },
+                            onDragCancel = { dragFraction = null },
+                        ) { change, _ ->
+                            change.consume()
+                            onTouch()
+                            dragFraction = (change.position.x / size.width).coerceIn(0f, 1f)
+                        }
+                    },
+        ) {
+            val thickness = if (dragFraction != null) 8.dp.toPx() else 5.dp.toPx()
+            val top = (size.height - thickness) / 2
+            val radius = CornerRadius(thickness / 2)
+            drawRoundRect(Color.White.copy(alpha = 0.22f), Offset(0f, top), Size(size.width, thickness), radius)
+            drawRoundRect(Color.White, Offset(0f, top), Size(size.width * progress, thickness), radius)
+        }
+        TimeLabel("-" + makeTimeString(((1f - progress) * playback.duration).toLong()))
+    }
+}
+
+@Composable
+private fun TransportButtons(
+    service: MusicService,
+    playback: Playback,
+    onTouch: () -> Unit,
+    buttonSize: Dp = 52.dp,
+) {
+    IslandButton(R.drawable.skip_previous, buttonSize = buttonSize) {
+        onTouch()
+        service.skip(forward = false)
+    }
+    IslandButton(if (playback.playing) R.drawable.pause else R.drawable.play, size = 34, buttonSize = buttonSize) {
+        onTouch()
+        service.togglePlayback()
+    }
+    IslandButton(R.drawable.skip_next, buttonSize = buttonSize) {
+        onTouch()
+        service.skip(forward = true)
+    }
+}
+
+/** The current synced line in white with the next two dimmed below it. The block rolls up on each change. */
 @Composable
 private fun IslandLyrics(
     lines: List<LyricsEntry>,
@@ -475,7 +613,7 @@ private fun IslandLyrics(
             )
             return@Box
         }
-        val index = LyricsUtils.findCurrentLineIndex(lines, position)
+        val index = LyricsUtils.findCurrentLineIndex(lines, position).coerceAtLeast(0)
         AnimatedContent(
             targetState = index,
             transitionSpec = {
@@ -486,27 +624,23 @@ private fun IslandLyrics(
         ) { current ->
             Column(modifier = Modifier.fillMaxWidth()) {
                 Text(
-                    text = lines.getOrNull(current - 1)?.text.orEmpty(),
-                    color = Color.White.copy(alpha = 0.38f),
-                    fontSize = 13.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
                     text = lines.getOrNull(current)?.text?.ifBlank { "♪" } ?: "",
                     color = Color.White,
-                    fontSize = 16.sp,
+                    fontSize = 15.sp,
                     fontWeight = FontWeight.SemiBold,
-                    maxLines = 2,
+                    maxLines = 3,
                     overflow = TextOverflow.Ellipsis,
                 )
-                Text(
-                    text = lines.getOrNull(current + 1)?.text.orEmpty(),
-                    color = Color.White.copy(alpha = 0.38f),
-                    fontSize = 13.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                for (offset in 1..2) {
+                    Text(
+                        text = lines.getOrNull(current + offset)?.text.orEmpty(),
+                        color = Color.White.copy(alpha = 0.4f),
+                        fontSize = 12.sp,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(top = 6.dp),
+                    )
+                }
             }
         }
     }
@@ -522,11 +656,12 @@ private fun IslandButton(
     icon: Int,
     tint: Color = Color.White,
     size: Int = 26,
+    buttonSize: Dp = 52.dp,
     onClick: () -> Unit,
 ) {
     Box(
         contentAlignment = Alignment.Center,
-        modifier = Modifier.size(52.dp).clip(CircleShape).clickable(onClick = onClick),
+        modifier = Modifier.size(buttonSize).clip(CircleShape).clickable(onClick = onClick),
     ) {
         Icon(painter = painterResource(icon), contentDescription = null, tint = tint, modifier = Modifier.size(size.dp))
     }
