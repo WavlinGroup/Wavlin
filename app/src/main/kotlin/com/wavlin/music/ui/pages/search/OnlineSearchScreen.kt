@@ -5,6 +5,7 @@
 
 package com.wavlin.music.ui.pages.search
 
+import com.wavlin.music.ui.kit.opaquePageFill
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -134,7 +135,13 @@ fun OnlineSearchScreen(
         modifier =
             Modifier
                 .fillMaxSize()
-                .background(if (pureBlack) Color.Black else searchListFill(MaterialTheme.colorScheme.background)),
+                .then(
+                    if (pureBlack) {
+                        Modifier.background(Color.Black)
+                    } else {
+                        Modifier.opaquePageFill(pinkAwareFill(MaterialTheme.colorScheme.background))
+                    },
+                ),
     ) {
         // Show parsed URL item at the top if present
         if (viewState.isUrlQuery && viewState.parsedUrlItem != null) {
@@ -807,13 +814,5 @@ fun SuggestionItem(
 // is the page colour with a little of the accent mixed in, which reads as the backdrop instead of a black slab. Its rows
 // are transparent so they do not become a second layer of slabs.
 @androidx.compose.runtime.Composable
-private fun searchListFill(color: Color): Color =
-    if (com.wavlin.music.ui.kit.LocalAmbientBackdrop.current) {
-        androidx.compose.ui.graphics.lerp(color, MaterialTheme.colorScheme.primary, 0.14f)
-    } else {
-        pinkAwareFill(color)
-    }
-
-@androidx.compose.runtime.Composable
 private fun searchFill(color: Color): Color =
-    if (com.wavlin.music.ui.kit.LocalAmbientBackdrop.current) Color.Transparent else pinkAwareFill(color)
+    if (com.wavlin.music.ui.style.LocalWavlinLayout.current) Color.Transparent else pinkAwareFill(color)

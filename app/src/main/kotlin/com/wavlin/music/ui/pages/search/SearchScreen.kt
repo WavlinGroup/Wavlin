@@ -608,6 +608,8 @@ fun SearchScreen(
                                 Color.Black
                             } else if (pinkLily || ambientBackdrop) {
                                 Color.Transparent
+                            } else if (com.wavlin.music.ui.style.LocalWavlinLayout.current) {
+                                MaterialTheme.colorScheme.background
                             } else {
                                 MaterialTheme.colorScheme.surfaceContainer
                             },

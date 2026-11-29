@@ -5,6 +5,8 @@
 
 package com.wavlin.music.ui.kit
 
+import com.kyant.backdrop.drawBackdrop
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.LocalContentColor
@@ -90,4 +92,23 @@ fun WavlinSurface(
     } else {
         Surface(modifier = modifier, shape = shape, color = color, content = content)
     }
+}
+
+/**
+ * An opaque page background for a layer that sits on top of other content, such as the search suggestions over the results.
+ * With the page backdrop on, it paints the page colour and then draws the backdrop layer itself at the same position, so it
+ * is pixel for pixel the same as the page and the top bar beside it. Without the backdrop it is the plain page colour.
+ */
+@Composable
+fun Modifier.opaquePageFill(base: Color): Modifier {
+    val layer = LocalAmbientLayer.current
+    val withBase = this.background(base)
+    if (layer == null || !LocalAmbientBackdrop.current) return withBase
+    return withBase.drawBackdrop(
+        backdrop = layer,
+        shape = { RectangleShape },
+        effects = {},
+        onDrawBackdrop = { drawBackdrop -> drawBackdrop() },
+        onDrawSurface = {},
+    )
 }
