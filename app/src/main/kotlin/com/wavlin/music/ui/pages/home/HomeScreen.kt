@@ -5,6 +5,7 @@
 
 package com.wavlin.music.ui.pages.home
 
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.drawBehind
 import com.wavlin.music.ui.state.MoodAndGenresViewModel
 import androidx.activity.compose.BackHandler
@@ -1524,6 +1525,11 @@ fun HomeScreen(
             val ambientBackdrop = com.wavlin.music.ui.kit.LocalAmbientBackdrop.current
             val homeWashColor = MaterialTheme.colorScheme.primary
             val homeWashHeight = with(LocalDensity.current) { 520.dp.toPx() }
+            // Content scrolls under a transparent top bar, so a fade of the page colour keeps the title and status bar readable.
+            val topScrimColor = MaterialTheme.colorScheme.background
+            val topScrimHeight =
+                WindowInsets.statusBars.getTop(LocalDensity.current) +
+                    with(LocalDensity.current) { (com.wavlin.music.core.config.AppBarHeight + 12.dp).toPx() }
             LazyColumn(
                 state = lazylistState,
                 modifier =
@@ -1538,6 +1544,32 @@ fun HomeScreen(
                                             endY = homeWashHeight,
                                         ),
                                     )
+                                }
+                            } else {
+                                Modifier
+                            },
+                        ).then(
+                            if (wavlinHome) {
+                                Modifier.drawWithContent {
+                                    drawContent()
+                                    val fade =
+                                        if (lazylistState.firstVisibleItemIndex > 0) {
+                                            1f
+                                        } else {
+                                            (lazylistState.firstVisibleItemScrollOffset / 160f).coerceIn(0f, 1f)
+                                        }
+                                    if (fade > 0f) {
+                                        drawRect(
+                                            brush =
+                                                Brush.verticalGradient(
+                                                    0f to topScrimColor.copy(alpha = 0.94f * fade),
+                                                    0.7f to topScrimColor.copy(alpha = 0.9f * fade),
+                                                    1f to topScrimColor.copy(alpha = 0f),
+                                                    endY = topScrimHeight.toFloat(),
+                                                ),
+                                            size = androidx.compose.ui.geometry.Size(size.width, topScrimHeight.toFloat()),
+                                        )
+                                    }
                                 }
                             } else {
                                 Modifier

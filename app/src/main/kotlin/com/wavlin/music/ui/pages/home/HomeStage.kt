@@ -67,7 +67,7 @@ import com.wavlin.music.ui.style.WavlinSpace
 import com.wavlin.music.ui.support.resize
 import kotlin.math.absoluteValue
 
-private val StageShape = RoundedCornerShape(30.dp)
+val StageShape = RoundedCornerShape(30.dp)
 private val PosterShape = RoundedCornerShape(22.dp)
 
 private val CoverScrim =
@@ -201,7 +201,7 @@ private fun <T> StagePager(
 }
 
 @Composable
-private fun StageCard(
+fun StageCard(
     title: String,
     subtitle: String?,
     thumbnailUrl: String?,

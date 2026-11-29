@@ -134,7 +134,7 @@ fun OnlineSearchScreen(
         modifier =
             Modifier
                 .fillMaxSize()
-                .background(if (pureBlack) Color.Black else searchFill(MaterialTheme.colorScheme.background)),
+                .background(if (pureBlack) Color.Black else searchListFill(MaterialTheme.colorScheme.background)),
     ) {
         // Show parsed URL item at the top if present
         if (viewState.isUrlQuery && viewState.parsedUrlItem != null) {
@@ -803,7 +803,17 @@ fun SuggestionItem(
     }
 }
 
-// The suggestion list is drawn over the results while you type, so it must stay opaque. A transparent fill here let the
-// results show through the suggestions.
+// The suggestion list is drawn over the results while you type, so the list itself must be opaque. Over the page backdrop it
+// is the page colour with a little of the accent mixed in, which reads as the backdrop instead of a black slab. Its rows
+// are transparent so they do not become a second layer of slabs.
 @androidx.compose.runtime.Composable
-private fun searchFill(color: Color): Color = pinkAwareFill(color)
+private fun searchListFill(color: Color): Color =
+    if (com.wavlin.music.ui.kit.LocalAmbientBackdrop.current) {
+        androidx.compose.ui.graphics.lerp(color, MaterialTheme.colorScheme.primary, 0.14f)
+    } else {
+        pinkAwareFill(color)
+    }
+
+@androidx.compose.runtime.Composable
+private fun searchFill(color: Color): Color =
+    if (com.wavlin.music.ui.kit.LocalAmbientBackdrop.current) Color.Transparent else pinkAwareFill(color)

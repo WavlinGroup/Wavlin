@@ -5,6 +5,11 @@
 
 package com.wavlin.music.ui.pages.search
 
+import com.wavlin.music.ui.pages.home.stageSubtitle
+import com.wavlin.music.ui.pages.home.StageShape
+import com.wavlin.music.ui.pages.home.StageCard
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -233,8 +238,7 @@ fun OnlineSearchResult(
         }
     }
 
-    val ytItemContent: @Composable LazyItemScope.(YTItem) -> Unit = { item: YTItem ->
-        val longClick = {
+    val ytItemLongClick: (YTItem) -> Unit = { item: YTItem ->
             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
             menuState.show {
                 when (item) {
@@ -284,30 +288,8 @@ fun OnlineSearchResult(
                 }
             }
         }
-        YouTubeListItem(
-            item = item,
-            isActive =
-                when (item) {
-                    is SongItem -> mediaMetadata?.id == item.id
-                    is AlbumItem -> mediaMetadata?.album?.id == item.id
-                    is EpisodeItem -> mediaMetadata?.id == item.id
-                    else -> false
-                },
-            isPlaying = isPlaying,
-            trailingContent = {
-                IconButton(
-                    onClick = longClick,
-                ) {
-                    Icon(
-                        painter = painterResource(R.drawable.more_vert),
-                        contentDescription = null,
-                    )
-                }
-            },
-            modifier =
-                Modifier
-                    .combinedClickable(
-                        onClick = {
+
+    val ytItemClick: (YTItem) -> Unit = { item: YTItem ->
                             when (item) {
                                 is SongItem -> {
                                     if (item.id == mediaMetadata?.id) {
@@ -358,8 +340,34 @@ fun OnlineSearchResult(
                                     }
                                 }
                             }
-                        },
-                        onLongClick = longClick,
+    }
+
+    val ytItemContent: @Composable LazyItemScope.(YTItem) -> Unit = { item: YTItem ->
+        YouTubeListItem(
+            item = item,
+            isActive =
+                when (item) {
+                    is SongItem -> mediaMetadata?.id == item.id
+                    is AlbumItem -> mediaMetadata?.album?.id == item.id
+                    is EpisodeItem -> mediaMetadata?.id == item.id
+                    else -> false
+                },
+            isPlaying = isPlaying,
+            trailingContent = {
+                IconButton(
+                    onClick = { ytItemLongClick(item) },
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.more_vert),
+                        contentDescription = null,
+                    )
+                }
+            },
+            modifier =
+                Modifier
+                    .combinedClickable(
+                        onClick = { ytItemClick(item) },
+                        onLongClick = { ytItemLongClick(item) },
                     ).animateItem(),
         )
     }
@@ -512,8 +520,38 @@ fun OnlineSearchResult(
                                 NavigationTitle(summary.title)
                             }
 
+                            // The Top result is one large cover card, like Keep listening on Home; the rest stay as rows.
+                            val topItem = if (summaryIndex == 0) shelfItems.firstOrNull() else null
+                            if (topItem != null) {
+                                item(key = "top_result_card/${topItem.id}") {
+                                    StageCard(
+                                        title = topItem.title,
+                                        subtitle = topItem.stageSubtitle(),
+                                        thumbnailUrl = topItem.thumbnail,
+                                        active =
+                                            when (topItem) {
+                                                is SongItem -> mediaMetadata?.id == topItem.id
+                                                is AlbumItem -> mediaMetadata?.album?.id == topItem.id
+                                                is EpisodeItem -> mediaMetadata?.id == topItem.id
+                                                else -> false
+                                            },
+                                        isPlaying = isPlaying,
+                                        modifier =
+                                            Modifier
+                                                .padding(horizontal = 16.dp, vertical = 4.dp)
+                                                .fillMaxWidth()
+                                                .aspectRatio(1.25f)
+                                                .clip(StageShape)
+                                                .combinedClickable(
+                                                    onClick = { ytItemClick(topItem) },
+                                                    onLongClick = { ytItemLongClick(topItem) },
+                                                ).animateItem(),
+                                    )
+                                }
+                            }
+
                             itemsIndexed(
-                                items = shelfItems,
+                                items = if (topItem != null) shelfItems.drop(1) else shelfItems,
                                 key = { index, item -> "${summary.title}/${item.id}/$index" },
                                 itemContent = { index, item -> ytItemContent(item) },
                             )

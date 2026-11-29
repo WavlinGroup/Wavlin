@@ -66,7 +66,7 @@ fun Modifier.appleGlass(
     /** The lens is an AGSL shader that runs on every pixel of the surface, so big surfaces (the menu sheet) turn it off. */
     lensEnabled: Boolean = LocalLensEnabled.current,
     /** Colour boost of the sampled backdrop. Inside pages it is lower than on the mini player, which sees real content. */
-    saturation: Float = if (LocalGlassBackdrop.current == null) 1f else 1.5f,
+    saturation: Float = if (LocalGlassBackdrop.current == null) 0.45f else 1.5f,
 ): Modifier {
     val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
     val pink = LocalPinkLilyTheme.current
