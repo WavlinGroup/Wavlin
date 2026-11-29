@@ -27,6 +27,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
@@ -42,6 +43,8 @@ import com.wavlin.music.core.config.DynamicIslandHideInLandscapeKey
 import com.wavlin.music.core.config.DynamicIslandKey
 import com.wavlin.music.core.util.dataStore
 import com.wavlin.music.playback.MusicService
+import com.wavlin.music.ui.state.VoiceSearchHub
+import com.wavlin.music.ui.state.VoiceSearchState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.awaitClose
@@ -59,8 +62,11 @@ import kotlin.math.max
 /** Time the island needs to finish its close animation before the window may shrink. */
 private const val CollapseSettleMs = 450L
 
-/** Space kept between the camera cutout and the island edge. */
+/** Space kept between the camera cutout and the island edge, sideways. */
 private const val CameraMarginDp = 5
+
+/** Space above and below the camera cutout. Smaller than the sideways space to keep the pill low in height. */
+private const val CameraVerticalMarginDp = 3
 
 /**
  * Shows the now-playing island in system overlay windows while Wavlin is in the background.
@@ -77,7 +83,11 @@ class DynamicIslandOverlay(
     private val scope: CoroutineScope,
 ) {
     private var job: Job? = null
+    private var voiceJob: Job? = null
     private var closeJob: Job? = null
+    private var voice: Hosted? = null
+    private var voiceWindowManager: WindowManager? = null
+    private var voiceAccessibility: IslandAccessibilityService? = null
     private var pill: Hosted? = null
     private var card: Hosted? = null
     private var host: WindowManager? = null
@@ -95,6 +105,12 @@ class DynamicIslandOverlay(
         val visible: Boolean,
         val accessibility: IslandAccessibilityService?,
         val landscape: Boolean,
+    )
+
+    private data class VoiceTarget(
+        val ready: Boolean,
+        val show: Boolean,
+        val accessibility: IslandAccessibilityService?,
     )
 
     private class Placement(
@@ -136,12 +152,75 @@ class DynamicIslandOverlay(
                         if (wanted.visible) show(wanted.accessibility, wanted.landscape) else hide()
                     }
             }
+        startVoice()
     }
 
     fun stop() {
         job?.cancel()
         job = null
+        voiceJob?.cancel()
+        voiceJob = null
+        hideVoice()
+        VoiceSearchHub.mutableIslandReady.value = false
         hide()
+    }
+
+    /**
+     * Voice search shows in its own window, also while Wavlin is open, because that is where it is used.
+     * It needs the island switch to be on and a way to draw over the screen, and stays out of landscape.
+     */
+    private fun startVoice() {
+        voiceJob =
+            scope.launch {
+                combine(
+                    service.dataStore.data.map { it[DynamicIslandKey] ?: false }.distinctUntilChanged(),
+                    landscapeFlow(),
+                    IslandAccessibilityService.instance,
+                    VoiceSearchHub.state.map { it !is VoiceSearchState.Idle }.distinctUntilChanged(),
+                ) { enabled, landscape, accessibility, active ->
+                    val ready = enabled && !landscape && (accessibility != null || Settings.canDrawOverlays(service))
+                    VoiceTarget(ready = ready, show = ready && active, accessibility = accessibility)
+                }.distinctUntilChanged()
+                    .collect { target ->
+                        VoiceSearchHub.mutableIslandReady.value = target.ready
+                        if (target.show) showVoice(target.accessibility) else hideVoice()
+                    }
+            }
+    }
+
+    private fun showVoice(accessibility: IslandAccessibilityService?) {
+        if (voice != null && voiceAccessibility === accessibility) return
+        hideVoice()
+        val context: Context = accessibility ?: service
+        val windowManager = context.getSystemService(Context.WINDOW_SERVICE) as WindowManager
+        val voicePlacement = buildPlacement(windowManager, accessibility != null, landscape = false)
+        val layout = voicePlacement.layout
+        val owner = OverlayOwner()
+        val view =
+            ComposeView(context).apply {
+                setViewTreeLifecycleOwner(owner)
+                setViewTreeSavedStateRegistryOwner(owner)
+                setContent { MaterialTheme(colorScheme = darkColorScheme()) { VoiceIsland(layout) } }
+            }
+        val params = layoutParams(voicePlacement, layout.expandedWidth, layout.compactHeight + VoiceBodyHeight)
+        runCatching { windowManager.addView(view, params) }
+            .onFailure { Timber.w(it, "Voice island window could not be added") }
+            .onSuccess {
+                owner.resume()
+                voice = Hosted(view, owner)
+                voiceWindowManager = windowManager
+                voiceAccessibility = accessibility
+            }
+    }
+
+    private fun hideVoice() {
+        val hosted = voice ?: return
+        hosted.owner.destroy()
+        runCatching { voiceWindowManager?.removeView(hosted.view) }
+        hosted.view.disposeComposition()
+        voice = null
+        voiceWindowManager = null
+        voiceAccessibility = null
     }
 
     private fun landscapeFlow(): Flow<Boolean> =
@@ -318,7 +397,7 @@ class DynamicIslandOverlay(
                 layout =
                     islandLayout(
                         screenWidth = screenWidth,
-                        compactHeight = if (landscape) NotchCompactHeight else 36.dp,
+                        compactHeight = if (landscape) NotchCompactHeight else 32.dp,
                         expandedTopGap = if (landscape) 0.dp else (ExpandedMinTop - yDp).coerceAtLeast(0.dp),
                         notch = landscape,
                     ),
@@ -330,9 +409,9 @@ class DynamicIslandOverlay(
             )
         }
 
-        val margin = CameraMarginDp * density
+        val margin = CameraVerticalMarginDp * density
         val yPx = if (landscape) 0f else max(0f, hole.top - margin)
-        val heightPx = max(34 * density, hole.bottom + margin - yPx)
+        val heightPx = max(30 * density, hole.bottom + margin - yPx)
         val cameraGap = (hole.width() / density).dp + (2 * CameraMarginDp + 4).dp
         val topInset = ((hole.bottom + margin - yPx) / density).dp + 2.dp
         // The open card sits a little below the top edge. The notch in landscape stays flush.
@@ -382,8 +461,20 @@ class DynamicIslandOverlay(
         open: Boolean,
     ): WindowManager.LayoutParams {
         val layout = placement.layout
-        val widthPx = ceil((if (open) layout.expandedWidth else layout.compactWidth).value * placement.density).toInt()
-        val heightPx = ceil((if (open) layout.expandedWindowHeight else layout.compactHeight).value * placement.density).toInt()
+        return layoutParams(
+            placement,
+            if (open) layout.expandedWidth else layout.compactWidth,
+            if (open) layout.expandedWindowHeight else layout.compactHeight,
+        )
+    }
+
+    private fun layoutParams(
+        placement: Placement,
+        width: Dp,
+        height: Dp,
+    ): WindowManager.LayoutParams {
+        val widthPx = ceil(width.value * placement.density).toInt()
+        val heightPx = ceil(height.value * placement.density).toInt()
         val maxShift = ((placement.screenWidthPx - widthPx) / 2).coerceAtLeast(0)
         val flags =
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or

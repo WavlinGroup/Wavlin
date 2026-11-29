@@ -143,7 +143,7 @@ private fun VoiceSearchState.body(): String? =
     }
 
 @StringRes
-private fun VoiceSearchFailure.messageRes(): Int =
+internal fun VoiceSearchFailure.messageRes(): Int =
     when (this) {
         VoiceSearchFailure.Unavailable -> R.string.voice_search_unavailable
         VoiceSearchFailure.Permission -> R.string.voice_search_permission
@@ -153,4 +153,4 @@ private fun VoiceSearchFailure.messageRes(): Int =
         VoiceSearchFailure.Generic -> R.string.voice_search_failed
     }
 
-private fun VoiceSearchFailure.canRetry(): Boolean = this != VoiceSearchFailure.Unavailable && this != VoiceSearchFailure.Permission
+internal fun VoiceSearchFailure.canRetry(): Boolean = this != VoiceSearchFailure.Unavailable && this != VoiceSearchFailure.Permission

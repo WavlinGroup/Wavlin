@@ -31,12 +31,12 @@ import com.wavlin.music.voice.VoiceSpeech
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+import kotlin.math.sqrt
 
 enum class VoiceSearchFailure { Unavailable, Permission, NoSpeech, Network, NoResult, Generic }
 
@@ -75,16 +75,22 @@ class VoiceSearchViewModel
 constructor(
     @ApplicationContext private val context: Context,
 ) : ViewModel() {
-    private val mutableState = MutableStateFlow<VoiceSearchState>(VoiceSearchState.Idle)
-    val state: StateFlow<VoiceSearchState> = mutableState.asStateFlow()
+    private val mutableState = VoiceSearchHub.mutableState
+    val state: StateFlow<VoiceSearchState> = VoiceSearchHub.state
 
     private val speaker = VoiceSpeaker(context)
     private var recognizer: SpeechRecognizer? = null
     private var searchJob: Job? = null
+    private var retriedSilence = false
 
     /** The microphone permission must already be granted. Call on the main thread. */
     fun start() {
         dismiss()
+        retriedSilence = false
+        beginListening()
+    }
+
+    private fun beginListening() {
         if (!SpeechRecognizer.isRecognitionAvailable(context)) {
             mutableState.value = VoiceSearchState.Failed(VoiceSearchFailure.Unavailable)
             return
@@ -99,7 +105,11 @@ constructor(
         created.setRecognitionListener(listener)
         created.startListening(
             Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-                putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                // Tuned for short names, and waits longer through quiet gaps so a whisper is not cut off.
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_WEB_SEARCH)
+                putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 2500L)
+                putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 2000L)
+                putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, 2500L)
                 putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
                 putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
                 putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, context.packageName)
@@ -129,7 +139,8 @@ constructor(
 
             override fun onRmsChanged(rmsdB: Float) {
                 val current = mutableState.value as? VoiceSearchState.Listening ?: return
-                mutableState.value = current.copy(level = ((rmsdB + 2f) / 12f).coerceIn(0f, 1f))
+                // Square root lifts quiet sounds, so a whisper still moves the waves.
+                mutableState.value = current.copy(level = sqrt(((rmsdB + 2f) / 9f).coerceIn(0f, 1f)))
             }
 
             override fun onBufferReceived(buffer: ByteArray?) = Unit
@@ -139,7 +150,18 @@ constructor(
             override fun onError(error: Int) {
                 val heard = (mutableState.value as? VoiceSearchState.Listening)?.transcript.orEmpty()
                 release()
-                showFailure(error.toFailure(), heard)
+                val failure = error.toFailure()
+                if (failure == VoiceSearchFailure.NoSpeech && !retriedSilence) {
+                    // Nothing heard: listen once more before giving up, so a soft voice gets a second try.
+                    retriedSilence = true
+                    searchJob =
+                        viewModelScope.launch {
+                            delay(250)
+                            if (mutableState.value is VoiceSearchState.Listening) beginListening()
+                        }
+                    return
+                }
+                showFailure(failure, heard)
             }
 
             override fun onResults(results: Bundle?) {
@@ -238,6 +260,7 @@ constructor(
     override fun onCleared() {
         release()
         speaker.shutdown()
+        mutableState.value = VoiceSearchState.Idle
         super.onCleared()
     }
 

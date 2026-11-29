@@ -16,6 +16,7 @@ import com.wavlin.music.core.config.AutoRadioQueueKey
 import com.wavlin.music.models.toMediaMetadata
 import com.wavlin.music.ui.state.VoiceSearchFailure
 import com.wavlin.music.ui.state.VoiceSearchState
+import com.wavlin.music.ui.state.VoiceSearchHub
 import com.wavlin.music.ui.state.VoiceSearchViewModel
 import com.wavlin.music.ui.style.playball
 import com.wavlin.music.ui.style.PinkInk
@@ -217,6 +218,11 @@ fun SearchScreen(
             micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
         }
     }
+
+    // The dynamic island shows voice search when it can, and sends its taps back here.
+    val voiceInIsland by VoiceSearchHub.islandReady.collectAsStateWithLifecycle()
+    LaunchedEffect(Unit) { VoiceSearchHub.retry.collect { startVoiceSearch() } }
+    LaunchedEffect(Unit) { VoiceSearchHub.cancel.collect { voiceSearch.dismiss() } }
 
     LaunchedEffect(voiceState) {
         val found = voiceState as? VoiceSearchState.Found ?: return@LaunchedEffect
@@ -710,11 +716,13 @@ fun SearchScreen(
         }
     }
 
-    VoiceSearchOverlay(
-        state = voiceState,
-        onRetry = ::startVoiceSearch,
-        onDismiss = voiceSearch::dismiss,
-    )
+    if (!voiceInIsland) {
+        VoiceSearchOverlay(
+            state = voiceState,
+            onRetry = ::startVoiceSearch,
+            onDismiss = voiceSearch::dismiss,
+        )
+    }
 
     // Handle lifecycle events to manage keyboard visibility
     DisposableEffect(lifecycleOwner, isPlayerExpanded) {

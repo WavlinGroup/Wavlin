@@ -719,7 +719,7 @@ private fun IslandButton(
 }
 
 /** Slightly see-through black pane with a glow of the artwork colour at the bottom and a thin lit rim. */
-private fun Modifier.islandSurface(
+internal fun Modifier.islandSurface(
     accent: Color,
     shape: androidx.compose.ui.graphics.Shape,
 ): Modifier =
