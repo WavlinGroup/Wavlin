@@ -5,6 +5,7 @@
 
 package com.wavlin.music.ui.island
 
+import android.os.SystemClock
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.RepeatMode
@@ -53,7 +54,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -70,6 +70,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -322,13 +323,18 @@ private fun ExpandedIsland(
     modifier: Modifier = Modifier,
 ) {
     val collapse by rememberUpdatedState(onCollapse)
-    // Any touch restarts the idle countdown. It does not run while the lyrics are open, so the card stays for reading.
-    var touches by remember { mutableIntStateOf(0) }
-    var showLyrics by remember { mutableStateOf(false) }
-    LaunchedEffect(touches, showLyrics) {
-        if (showLyrics) return@LaunchedEffect
-        delay(ExpandedIdleMs)
-        collapse()
+    // Any touch anywhere on the card restarts the idle countdown, and a finger held down keeps it open.
+    var lastTouchMs by remember { mutableLongStateOf(SystemClock.uptimeMillis()) }
+    var fingerDown by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            val idleMs = if (fingerDown) 0L else SystemClock.uptimeMillis() - lastTouchMs
+            if (idleMs >= ExpandedIdleMs) {
+                collapse()
+                return@LaunchedEffect
+            }
+            delay(ExpandedIdleMs - idleMs)
+        }
     }
 
     val lyrics by remember(song.id) { service.database.lyrics(song.id) }.collectAsStateWithLifecycle(initialValue = null)
@@ -360,8 +366,9 @@ private fun ExpandedIsland(
         }
     }
 
+    var showLyrics by remember { mutableStateOf(false) }
     var dragUp by remember { mutableFloatStateOf(0f) }
-    val touch: () -> Unit = { touches++ }
+    val touch: () -> Unit = { lastTouchMs = SystemClock.uptimeMillis() }
     val topPadding = 14.dp + layout.expandedTopInset
 
     Box(
@@ -372,10 +379,19 @@ private fun ExpandedIsland(
                 .wrapContentHeight(Alignment.Top, unbounded = true)
                 .height(layout.expandedHeight)
                 .pointerInput(Unit) {
+                    // Only watches, never consumes: every touch on the card counts as still being used.
+                    awaitPointerEventScope {
+                        while (true) {
+                            val event = awaitPointerEvent(PointerEventPass.Initial)
+                            lastTouchMs = SystemClock.uptimeMillis()
+                            fingerDown = event.changes.any { it.pressed }
+                        }
+                    }
+                }.pointerInput(Unit) {
                     detectDragGestures(
                         onDragStart = {
                             dragUp = 0f
-                            touches++
+                            touch()
                         },
                         onDragEnd = { if (dragUp < -SwipeThreshold) collapse() },
                     ) { change, amount ->
@@ -407,7 +423,7 @@ private fun ExpandedIsland(
                     .clip(CircleShape)
                     .background(Color.White)
                     .clickable {
-                        touches++
+                        touch()
                         showLyrics = !showLyrics
                     },
         ) {
