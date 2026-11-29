@@ -319,7 +319,7 @@ inline fun ListItem(
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier
             .height(ListItemHeight)
-            .padding(horizontal = 8.dp, vertical = if (glassRow) 2.dp else 0.dp)
+            .padding(horizontal = if (wavlinLayout) 12.dp else 8.dp, vertical = if (glassRow) 2.dp else 0.dp)
             .then(
                 if (highlight != null) {
                     Modifier.clip(rowShape).background(highlight)
@@ -388,8 +388,9 @@ inline fun ListItem(
         ) {
             Text(
                 text = title,
-                style = if (wavlinLayout) MaterialTheme.typography.titleSmall else MaterialTheme.typography.bodyMedium,
+                style = if (wavlinLayout) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyMedium,
                 fontWeight = if (wavlinLayout) FontWeight.SemiBold else FontWeight.Bold,
+                color = if (wavlinLayout && isActive) accent else Color.Unspecified,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
