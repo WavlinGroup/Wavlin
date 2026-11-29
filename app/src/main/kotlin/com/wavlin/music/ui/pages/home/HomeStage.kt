@@ -38,6 +38,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
@@ -177,6 +178,8 @@ private fun <T> StagePager(
                                 .coerceIn(0f, 1f)
                         scaleY = 1f - 0.08f * distance
                         scaleX = 1f - 0.04f * distance
+                        alpha = 1f - 0.3f * distance
+                        compositingStrategy = CompositingStrategy.ModulateAlpha
                     }.clip(StageShape)
 
             val item = items.getOrNull(page)
@@ -189,6 +192,9 @@ private fun <T> StagePager(
                     thumbnailUrl = thumbnailUrl(item),
                     active = isActive(item),
                     isPlaying = isPlaying,
+                    coverShift = {
+                        ((page - pagerState.currentPage) - pagerState.currentPageOffsetFraction).coerceIn(-1f, 1f)
+                    },
                     modifier =
                         settle.combinedClickable(
                             onClick = { onClick(item) },
@@ -208,6 +214,7 @@ fun StageCard(
     active: Boolean,
     isPlaying: Boolean,
     modifier: Modifier = Modifier,
+    coverShift: () -> Float = { 0f },
 ) {
     // Apple Music style: the play button is liquid glass that refracts this card's own cover. The glass must be a
     // sibling of the layer it samples, so the cover and scrim are recorded into [coverBackdrop] and the button sits beside them.
@@ -220,7 +227,16 @@ fun StageCard(
                 model = thumbnailUrl?.resize(720, 720),
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize(),
+                modifier =
+                    Modifier
+                        .fillMaxSize()
+                        .graphicsLayer {
+                            val shift = coverShift()
+                            val zoom = 1f + 0.16f * (shift.absoluteValue * 6f).coerceIn(0f, 1f)
+                            scaleX = zoom
+                            scaleY = zoom
+                            translationX = -shift * size.width * 0.07f
+                        },
             )
             Box(modifier = Modifier.fillMaxSize().background(CoverScrim))
         }
