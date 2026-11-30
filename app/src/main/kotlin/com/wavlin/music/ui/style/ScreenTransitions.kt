@@ -7,8 +7,10 @@ package com.wavlin.music.ui.style
 
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -23,6 +25,31 @@ import androidx.compose.ui.unit.IntOffset
  */
 object WavlinTransitions {
     private const val PushedBackScale = 0.96f
+
+    // Album and playlist pages: the page you leave sinks back on a soft spring while the cover page opens over it, and it
+    // comes back on a slower ease. The motion follows Mochy Music (GPL-3.0, realidkroo/Mochy-Music).
+    private val coverOpen = spring<Float>(dampingRatio = 0.88f, stiffness = 150f, visibilityThreshold = 0.001f)
+    private val coverCloseEasing = CubicBezierEasing(0.4f, 0f, 0.1f, 1f)
+    private val coverClose = tween<Float>(560, easing = coverCloseEasing)
+    private val coverRoutePrefixes = listOf("album/", "online_playlist/", "local_playlist/", "spotify_playlist/")
+
+    fun isCoverRoute(route: String?): Boolean = route != null && coverRoutePrefixes.any { route.startsWith(it) }
+
+    /** The cover page opening over the page it was tapped on. */
+    fun coverEnter(): EnterTransition =
+        scaleIn(coverOpen, initialScale = 0.9f) + fadeIn(tween(220))
+
+    /** The page a cover page opens from, sinking back while the cover page is open. */
+    fun coverSourceExit(): ExitTransition =
+        scaleOut(coverOpen, targetScale = 0.92f) + fadeOut(coverOpen, targetAlpha = 0.45f)
+
+    /** Coming back from a cover page: the page below rises again on the slower ease. */
+    fun coverReturn(): EnterTransition =
+        scaleIn(coverClose, initialScale = 0.92f) + fadeIn(coverClose, initialAlpha = 0.45f)
+
+    /** The cover page closing. */
+    fun coverExit(): ExitTransition =
+        scaleOut(tween<Float>(420, easing = coverCloseEasing), targetScale = 0.94f) + fadeOut(tween(300))
 
     // Same stiffness as the tab indicator, so the page and the dock pill move together.
     private val slide = spring(

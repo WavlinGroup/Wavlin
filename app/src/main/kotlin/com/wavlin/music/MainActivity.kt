@@ -1529,6 +1529,8 @@ class MainActivity : ComponentActivity() {
                                                 com.wavlin.music.ui.style.WavlinTransitions.tabEnter(if (currentRouteIndex > previousRouteIndex) 1 else -1)
                                             } else if (currentRouteIndex != -1) {
                                                 com.wavlin.music.ui.style.WavlinTransitions.popEnter()
+                                            } else if (com.wavlin.music.ui.style.WavlinTransitions.isCoverRoute(targetState.destination.route)) {
+                                                com.wavlin.music.ui.style.WavlinTransitions.coverEnter()
                                             } else {
                                                 com.wavlin.music.ui.style.WavlinTransitions.pushEnter()
                                             }
@@ -1554,6 +1556,8 @@ class MainActivity : ComponentActivity() {
                                                 com.wavlin.music.ui.style.WavlinTransitions.tabExit(if (targetRouteIndex > currentRouteIndex) 1 else -1)
                                             } else if (targetRouteIndex != -1) {
                                                 com.wavlin.music.ui.style.WavlinTransitions.popExit()
+                                            } else if (com.wavlin.music.ui.style.WavlinTransitions.isCoverRoute(targetState.destination.route)) {
+                                                com.wavlin.music.ui.style.WavlinTransitions.coverSourceExit()
                                             } else {
                                                 com.wavlin.music.ui.style.WavlinTransitions.pushExit()
                                             }
@@ -1576,6 +1580,8 @@ class MainActivity : ComponentActivity() {
                                         if (wavlinAll) {
                                             if (previousRouteIndex != -1 && currentRouteIndex != -1) {
                                                 com.wavlin.music.ui.style.WavlinTransitions.tabEnter(if (currentRouteIndex > previousRouteIndex) 1 else -1)
+                                            } else if (com.wavlin.music.ui.style.WavlinTransitions.isCoverRoute(initialState.destination.route)) {
+                                                com.wavlin.music.ui.style.WavlinTransitions.coverReturn()
                                             } else {
                                                 com.wavlin.music.ui.style.WavlinTransitions.popEnter()
                                             }
@@ -1598,6 +1604,8 @@ class MainActivity : ComponentActivity() {
                                         if (wavlinAll) {
                                             if (currentRouteIndex != -1 && targetRouteIndex != -1) {
                                                 com.wavlin.music.ui.style.WavlinTransitions.tabExit(if (targetRouteIndex > currentRouteIndex) 1 else -1)
+                                            } else if (com.wavlin.music.ui.style.WavlinTransitions.isCoverRoute(initialState.destination.route)) {
+                                                com.wavlin.music.ui.style.WavlinTransitions.coverExit()
                                             } else {
                                                 com.wavlin.music.ui.style.WavlinTransitions.popExit()
                                             }
