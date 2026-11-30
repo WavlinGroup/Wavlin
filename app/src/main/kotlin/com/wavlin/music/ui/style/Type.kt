@@ -126,12 +126,12 @@ val AppTypography = Typography(
     )
 )
 
-// Apple Music interface style: heavier, tighter titles with regular-weight body text.
+// The one interface style: heavier, tighter titles in Outfit with regular-weight body text.
 val AppleMusicTypography = AppTypography.copy(
-    headlineLarge = AppTypography.headlineLarge.copy(fontWeight = FontWeight.Bold, letterSpacing = (-0.5).sp),
-    headlineMedium = AppTypography.headlineMedium.copy(fontWeight = FontWeight.Bold, letterSpacing = (-0.4).sp),
-    headlineSmall = AppTypography.headlineSmall.copy(fontWeight = FontWeight.Bold, letterSpacing = (-0.3).sp),
-    titleLarge = AppTypography.titleLarge.copy(fontWeight = FontWeight.Bold, letterSpacing = (-0.2).sp),
+    headlineLarge = AppTypography.headlineLarge.copy(fontFamily = outfit, fontWeight = FontWeight.Bold, letterSpacing = (-0.5).sp),
+    headlineMedium = AppTypography.headlineMedium.copy(fontFamily = outfit, fontWeight = FontWeight.Bold, letterSpacing = (-0.4).sp),
+    headlineSmall = AppTypography.headlineSmall.copy(fontFamily = outfit, fontWeight = FontWeight.Bold, letterSpacing = (-0.3).sp),
+    titleLarge = AppTypography.titleLarge.copy(fontFamily = outfit, fontWeight = FontWeight.Bold, letterSpacing = (-0.2).sp),
     titleMedium = AppTypography.titleMedium.copy(fontWeight = FontWeight.SemiBold, fontSize = 17.sp, letterSpacing = 0.sp),
     titleSmall = AppTypography.titleSmall.copy(fontWeight = FontWeight.SemiBold, letterSpacing = 0.sp),
     bodyLarge = AppTypography.bodyLarge.copy(letterSpacing = 0.sp),

@@ -9,6 +9,16 @@ val bbhBartle = FontFamily(
     Font(R.font.bbh_bartle_regular, FontWeight.Normal)
 )
 
+/**
+ * Outfit (SIL OFL 1.1, see docs/licenses/Outfit-OFL.txt): a geometric face for page titles and section headings.
+ * The three weights are static cuts of the Outfit variable font.
+ */
+val outfit = FontFamily(
+    Font(R.font.outfit_medium, FontWeight.Medium),
+    Font(R.font.outfit_semibold, FontWeight.SemiBold),
+    Font(R.font.outfit_bold, FontWeight.Bold),
+)
+
 /** Playball (SIL OFL) — thin, elegant script used for headings in the Secret Pink theme. */
 val playball = FontFamily(
     Font(R.font.playball_regular, FontWeight.Normal)
