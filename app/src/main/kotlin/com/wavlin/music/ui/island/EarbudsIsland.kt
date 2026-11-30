@@ -17,8 +17,9 @@ import android.media.AudioManager
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
@@ -28,11 +29,15 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredWidth
@@ -50,27 +55,32 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.wavlin.music.R
+import kotlin.math.cos
+import kotlin.math.sin
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.launch
 
 /** Room under the camera for the earbuds card. The window is this much taller than the pill. */
 internal val EarbudsBodyHeight = 92.dp
@@ -78,6 +88,14 @@ internal val EarbudsBodyHeight = 92.dp
 /** Headsets report the battery a moment after they connect, so it is asked for a few times. */
 private const val BatteryTries = 8
 private const val BatteryRetryMs = 600L
+
+private const val EntryDelayMs = 120L
+private const val EntryStaggerMs = 140L
+private const val LoopMs = 3_200
+
+/** Part of each loop the shine takes to cross an earbud. */
+private const val ShineShare = 0.35f
+private const val TwoPi = 6.2831855f
 
 private val BatteryGreen = Color(0xFF30D158)
 private val BatteryRed = Color(0xFFFF453A)
@@ -195,9 +213,9 @@ internal fun EarbudsIsland(
                         .requiredWidth(layout.expandedWidth)
                         .height(EarbudsBodyHeight)
                         .graphicsLayer { alpha = contentAlpha }
-                        .padding(start = 18.dp, end = 20.dp, bottom = 8.dp),
+                        .padding(start = 14.dp, end = 18.dp, bottom = 8.dp),
             ) {
-                FloatingEarbuds(Modifier.size(64.dp))
+                FloatingEarbuds(Modifier.size(width = 86.dp, height = 78.dp))
                 Column(modifier = Modifier.weight(1f).padding(horizontal = 12.dp)) {
                     Text(
                         text = name,
@@ -250,42 +268,99 @@ private fun BatteryRing(percent: Int) {
     }
 }
 
-/** A pair of earbuds that bob and lean in turn, so a still drawing reads like a short clip. */
+/**
+ * A pair of earbuds made from one still picture each. They turn in from the sides, then float, swing in depth
+ * and catch a passing shine, each a little out of step with the other, so the flat pictures read as solid.
+ */
 @Composable
 private fun FloatingEarbuds(modifier: Modifier = Modifier) {
+    val leftEntry = remember { Animatable(0f) }
+    val rightEntry = remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        val entry = spring<Float>(dampingRatio = 0.68f, stiffness = 90f)
+        delay(EntryDelayMs)
+        launch { leftEntry.animateTo(1f, entry) }
+        delay(EntryStaggerMs)
+        rightEntry.animateTo(1f, entry)
+    }
     val motion = rememberInfiniteTransition(label = "earbuds")
-    val phase by motion.animateFloat(
-        initialValue = -1f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(1400, easing = FastOutSlowInEasing), RepeatMode.Reverse),
-        label = "earbudsPhase",
-    )
-    Canvas(modifier) {
-        val lift = size.height * 0.06f * phase
-        earbud(Offset(size.width * 0.30f, size.height * 0.40f + lift), lean = 14f + 6f * phase)
-        earbud(Offset(size.width * 0.70f, size.height * 0.44f - lift), lean = -14f + 6f * phase)
+    val cycle =
+        motion.animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(tween(LoopMs, easing = LinearEasing)),
+            label = "earbudsCycle",
+        )
+    Box(modifier) {
+        Earbud(R.drawable.earbud_left, side = -1f, offset = 0f, entry = { leftEntry.value }, cycle = { cycle.value })
+        Earbud(R.drawable.earbud_right, side = 1f, offset = 0.22f, entry = { rightEntry.value }, cycle = { cycle.value })
     }
 }
 
-private fun DrawScope.earbud(
-    head: Offset,
-    lean: Float,
+/**
+ * One earbud and its shadow. [side] is -1 for the left one and 1 for the right one. [entry] runs from 0 to 1
+ * once and [cycle] keeps looping from 0 to 1. Both are read only while drawing, so nothing recomposes.
+ */
+@Composable
+private fun BoxScope.Earbud(
+    picture: Int,
+    side: Float,
+    offset: Float,
+    entry: () -> Float,
+    cycle: () -> Float,
 ) {
-    val radius = size.width * 0.17f
-    val shade = Brush.linearGradient(listOf(Color.White, Color(0xFFB9BDC6)), head - Offset(radius, radius), head + Offset(radius, radius * 3))
-    rotate(degrees = lean, pivot = head) {
-        val stem = Size(radius * 0.8f, radius * 2.6f)
-        drawRoundRect(
-            brush = shade,
-            topLeft = Offset(head.x - stem.width / 2, head.y),
-            size = stem,
-            cornerRadius = CornerRadius(stem.width / 2),
-        )
-        drawCircle(brush = shade, radius = radius, center = head)
+    val place = Modifier.align(if (side < 0) Alignment.CenterStart else Alignment.CenterEnd).fillMaxHeight().fillMaxWidth(0.52f)
+    // The shadow stays on the floor and gets smaller and fainter as the earbud rises.
+    Canvas(place) {
+        val rise = sin((cycle() + offset) * TwoPi)
+        val width = size.width * (0.55f - 0.08f * rise)
         drawOval(
-            color = Color(0xFF2B2D31),
-            topLeft = Offset(head.x - radius * 0.45f, head.y - radius * 0.6f),
-            size = Size(radius * 0.9f, radius * 0.5f),
+            color = Color.Black.copy(alpha = (0.34f - 0.12f * rise) * entry().coerceIn(0f, 1f)),
+            topLeft = Offset((size.width - width) / 2, size.height * 0.91f),
+            size = Size(width, size.height * 0.07f),
         )
     }
+    Image(
+        painter = painterResource(picture),
+        contentDescription = null,
+        contentScale = ContentScale.Fit,
+        modifier =
+            place
+                .padding(bottom = 6.dp)
+                .graphicsLayer {
+                    val arrived = entry()
+                    val away = 1f - arrived
+                    val angle = (cycle() + offset) * TwoPi
+                    alpha = (arrived * 2f).coerceIn(0f, 1f)
+                    translationX = side * size.width * 0.9f * away
+                    translationY = -size.height * 0.06f * sin(angle) + size.height * 0.25f * away
+                    rotationY = side * 105f * away + 24f * cos(angle)
+                    rotationX = 8f * sin(angle)
+                    rotationZ = side * 28f * away + side * 3f * sin(angle)
+                    val depth = 0.45f + 0.55f * arrived + 0.03f * cos(angle)
+                    scaleX = depth
+                    scaleY = depth
+                    cameraDistance = 9f * density
+                }
+                // Its own layer, so the shine lands on the earbud only and not on the card behind it.
+                .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+                .drawWithContent {
+                    drawContent()
+                    val sweep = ((cycle() + offset) % 1f) / ShineShare
+                    if (sweep < 1f) {
+                        val x = -size.width + sweep * size.width * 3f
+                        drawRect(
+                            brush =
+                                Brush.linearGradient(
+                                    0f to Color.Transparent,
+                                    0.5f to Color.White.copy(alpha = 0.85f),
+                                    1f to Color.Transparent,
+                                    start = Offset(x - size.width * 0.35f, 0f),
+                                    end = Offset(x + size.width * 0.35f, size.height * 0.3f),
+                                ),
+                            blendMode = BlendMode.SrcAtop,
+                        )
+                    }
+                },
+    )
 }
