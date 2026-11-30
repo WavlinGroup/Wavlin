@@ -97,7 +97,7 @@ constructor(
             lyricsEntity?.let(::delete)
             val lyricsWithProvider =
                 runBlocking {
-                    lyricsHelper.getLyrics(mediaMetadata)
+                    lyricsHelper.getLyrics(mediaMetadata, forceRefresh = true)
                 }
             upsert(LyricsEntity(mediaMetadata.id, lyricsWithProvider.lyrics, lyricsWithProvider.provider))
         }
