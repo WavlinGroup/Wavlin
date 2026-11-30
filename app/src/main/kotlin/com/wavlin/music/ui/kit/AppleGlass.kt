@@ -35,7 +35,7 @@ import com.kyant.backdrop.effects.vibrancy
 import dev.chrisbanes.haze.HazeStyle
 
 /** True when the user picked the Apple Music interface style. */
-val LocalInterfaceAppleMusic = staticCompositionLocalOf { false }
+val LocalInterfaceAppleMusic = staticCompositionLocalOf { true }
 
 /** Source layer that sibling glass surfaces refract. Null unless Apple Music style is on and supported. */
 val LocalGlassBackdrop = staticCompositionLocalOf<LayerBackdrop?> { null }

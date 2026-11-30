@@ -7,10 +7,7 @@ package com.wavlin.music
 
 import com.wavlin.music.ui.kit.appleGlassSupported
 import com.wavlin.music.ui.kit.LocalGlassBackdrop
-import com.wavlin.music.ui.kit.LocalInterfaceAppleMusic
-import com.wavlin.music.core.config.InterfaceStyleKey
 import com.wavlin.music.core.config.WavlinDesignKey
-import com.wavlin.music.core.config.InterfaceStyle
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
 import android.Manifest
@@ -691,14 +688,11 @@ class MainActivity : ComponentActivity() {
                 }
         }
 
-        val themeInterfaceStyle by rememberEnumPreference(InterfaceStyleKey, defaultValue = InterfaceStyle.MATERIAL)
         val themeWavlinDesign = true
         WavlinTheme(
             darkTheme = useDarkTheme,
             pureBlack = pureBlack,
             themeColor = themeColor,
-            appleMusic = themeInterfaceStyle == InterfaceStyle.APPLE_MUSIC,
-            wavlinDesign = themeWavlinDesign,
         ) {
             val currentDensity = LocalDensity.current
             val windowInfo = LocalWindowInfo.current
@@ -1043,9 +1037,6 @@ class MainActivity : ComponentActivity() {
 
                 val baseBg = if (pureBlack) Color.Black else MaterialTheme.colorScheme.surfaceContainer
                 val hazeState = remember { HazeState() }
-                val interfaceStyle by rememberEnumPreference(InterfaceStyleKey, defaultValue = InterfaceStyle.MATERIAL)
-                val appleStyle = interfaceStyle == InterfaceStyle.APPLE_MUSIC
-                val wavlinShell = themeWavlinDesign && !appleStyle
                 // Motion, large titles and the shrinking dock follow the Wavlin design in every style; colors stay per style.
                 val wavlinAll = themeWavlinDesign
                 // The moving dynamic-theme light replaces the flat page colour; Secret Pink and pure black keep their own look.
@@ -1053,7 +1044,7 @@ class MainActivity : ComponentActivity() {
                 // Apple Music glass needs something to bend. With the dynamic theme off it bends a still, soft field of the
                 // chosen theme colour instead, so the glass does not depend on the moving backdrop. Pure black keeps the field very
                 // faint so the screen stays black but the glass still has something to bend.
-                val stillGlassBackdrop = wavlinAll && appleStyle && !pinkWallpaper && (!enableDynamicTheme || pureBlack)
+                val stillGlassBackdrop = wavlinAll && !pinkWallpaper && (!enableDynamicTheme || pureBlack)
                 val backdropVisible = ambientBackdrop || stillGlassBackdrop
                 // A WebView can't be recorded into the glass backdrop layer (it crashes the page or the app),
                 // so the screens that host one run without the liquid-glass backdrop.
@@ -1064,7 +1055,7 @@ class MainActivity : ComponentActivity() {
                 // visibleEntries also covers exit animations, so a screen sliding away keeps its blur.
                 val visibleEntries by navController.visibleEntries.collectAsState()
                 val skipHazeSource =
-                    appleStyle && appleGlassSupported() && !webViewRoute && !pinkWallpaper &&
+                    appleGlassSupported() && !webViewRoute && !pinkWallpaper &&
                         visibleEntries.isNotEmpty() &&
                         visibleEntries.all { it.destination.route == Screens.Home.route }
                 val glassOverlayHost = remember { com.wavlin.music.ui.kit.GlassOverlayHostState() }
@@ -1081,12 +1072,11 @@ class MainActivity : ComponentActivity() {
                 }
 
                 CompositionLocalProvider(
-                    LocalInterfaceAppleMusic provides appleStyle,
-                    com.wavlin.music.ui.style.LocalWavlinDesign provides wavlinShell,
+                    com.wavlin.music.ui.style.LocalWavlinDesign provides false,
                     com.wavlin.music.ui.style.LocalWavlinLayout provides themeWavlinDesign,
-                    com.wavlin.music.ui.kit.LocalPlayerGlassBackdrop provides (if (appleStyle && appleGlassSupported()) playerGlassBackdrop else null),
-                    LocalGlassBackdrop provides (if (appleStyle && appleGlassSupported() && !webViewRoute) glassBackdrop else null),
-                    com.wavlin.music.ui.kit.LocalGlassOverlayHost provides (if (appleStyle && appleGlassSupported() && !webViewRoute) glassOverlayHost else null),
+                    com.wavlin.music.ui.kit.LocalPlayerGlassBackdrop provides (if (appleGlassSupported()) playerGlassBackdrop else null),
+                    LocalGlassBackdrop provides (if (appleGlassSupported() && !webViewRoute) glassBackdrop else null),
+                    com.wavlin.music.ui.kit.LocalGlassOverlayHost provides (if (appleGlassSupported() && !webViewRoute) glassOverlayHost else null),
                     LocalDatabase provides database,
                     LocalNavController provides navController,
                     LocalContentColor provides if (pureBlack) Color.White else contentColorFor(MaterialTheme.colorScheme.surface),
@@ -1203,7 +1193,7 @@ class MainActivity : ComponentActivity() {
                                                 } else {
                                                     Text(
                                                         text = titleRes?.let { stringResource(it) } ?: "",
-                                                        style = if (appleStyle) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.titleLarge,
+                                                        style = MaterialTheme.typography.headlineMedium,
                                                     )
                                                 }
                                             }
@@ -1253,24 +1243,16 @@ class MainActivity : ComponentActivity() {
                                                         Color.Transparent
                                                     } else if (pureBlack) {
                                                         Color.Black
-                                                    } else if (wavlinShell) {
-                                                        MaterialTheme.colorScheme.surface
-                                                    } else if (appleStyle) {
-                                                        MaterialTheme.colorScheme.background
                                                     } else {
-                                                        MaterialTheme.colorScheme.surfaceContainer
+                                                        MaterialTheme.colorScheme.background
                                                     },
                                                 scrolledContainerColor =
                                                     if (pinkWallpaper || blendTopBar) {
                                                         Color.Transparent
                                                     } else if (pureBlack) {
                                                         Color.Black
-                                                    } else if (wavlinShell) {
-                                                        MaterialTheme.colorScheme.surfaceContainer
-                                                    } else if (appleStyle) {
-                                                        MaterialTheme.colorScheme.background
                                                     } else {
-                                                        MaterialTheme.colorScheme.surfaceContainer
+                                                        MaterialTheme.colorScheme.background
                                                     },
                                                 titleContentColor = MaterialTheme.colorScheme.onSurface,
                                                 actionIconContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -1466,7 +1448,7 @@ class MainActivity : ComponentActivity() {
                             Modifier
                                 .fillMaxSize()
                                 .then(if (skipHazeSource) Modifier else Modifier.hazeSource(state = hazeState))
-                                .then(if (appleStyle && appleGlassSupported() && !webViewRoute) Modifier.layerBackdrop(glassBackdrop) else Modifier)
+                                .then(if (appleGlassSupported() && !webViewRoute) Modifier.layerBackdrop(glassBackdrop) else Modifier)
                                 .then(
                                     if (pinkWallpaper) {
                                         Modifier.paint(
@@ -1484,7 +1466,7 @@ class MainActivity : ComponentActivity() {
                             CompositionLocalProvider(
                                 LocalGlassBackdrop provides null,
                                 com.wavlin.music.ui.kit.LocalAmbientBackdrop provides backdropVisible,
-                                com.wavlin.music.ui.kit.LocalAmbientLayer provides (if (backdropVisible && appleStyle) ambientLayer else null),
+                                com.wavlin.music.ui.kit.LocalAmbientLayer provides (if (backdropVisible) ambientLayer else null),
                             ) {
                             val onRailItemClick: (Screens, Boolean) -> Unit =
                                 remember(navController, coroutineScope, topAppBarScrollBehavior, playerBottomSheetState) {

@@ -55,8 +55,6 @@ fun WavlinTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     pureBlack: Boolean = false,
     themeColor: Color = DefaultThemeColor,
-    appleMusic: Boolean = false,
-    wavlinDesign: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     val context = LocalContext.current
@@ -95,8 +93,8 @@ fun WavlinTheme(
     // Use standard MaterialTheme instead of MaterialExpressiveTheme
     MaterialTheme(
         colorScheme = animateWavlinColorScheme(colorScheme),
-        typography = if (appleMusic) AppleMusicTypography else if (wavlinDesign) WavlinTypography else AppTypography,
-        shapes = if (appleMusic) AppleMusicShapes else if (wavlinDesign) WavlinShapes else Shapes(),
+        typography = AppleMusicTypography,
+        shapes = AppleMusicShapes,
         content = content
     )
 }
