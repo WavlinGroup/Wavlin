@@ -63,6 +63,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -70,7 +71,9 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.graphics.drawscope.inset
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.graphicsLayer
@@ -81,7 +84,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
@@ -428,7 +430,7 @@ private fun ExpandedIsland(
             modifier = Modifier.fillMaxSize(),
         ) { lyricsMode ->
             if (lyricsMode) {
-                LyricsMode(service, song, playback, lines, lookingUp && lyrics == null, accent, topPadding, touch)
+                LyricsMode(service, song, playback, lines, lookingUp && lyrics == null, topPadding, touch)
             } else {
                 PlayerMode(
                     service, song, playback, accent, topPadding, touch, onOpenApp,
@@ -530,7 +532,7 @@ private fun PlayerMode(
     }
 }
 
-/** Lyrics mode: song header, big centered synced lyrics in the middle, seek bar and controls below. */
+/** Big cover fading out on the left with title, seek bar and controls, synced lyrics on the right. */
 @Composable
 private fun LyricsMode(
     service: MusicService,
@@ -538,39 +540,67 @@ private fun LyricsMode(
     playback: Playback,
     lines: List<LyricsEntry>,
     lookingUp: Boolean,
-    accent: Color,
     topPadding: Dp,
     onTouch: () -> Unit,
 ) {
-    Column(
-        modifier = Modifier.fillMaxSize().padding(start = 18.dp, end = 18.dp, top = topPadding, bottom = 10.dp),
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.height(36.dp).padding(end = 46.dp),
+    Box(modifier = Modifier.fillMaxSize()) {
+        // The cover fades out to transparent on its right side, so no edge shows against the card.
+        Box(
+            modifier =
+                Modifier
+                    .fillMaxHeight()
+                    .fillMaxWidth(0.6f)
+                    .graphicsLayer {
+                        alpha = SurfaceAlpha
+                        compositingStrategy = CompositingStrategy.Offscreen
+                    }.drawWithContent {
+                        drawContent()
+                        drawRect(
+                            brush = Brush.horizontalGradient(0f to Color.Black, 0.45f to Color.Black.copy(alpha = 0.6f), 1f to Color.Transparent),
+                            blendMode = BlendMode.DstIn,
+                        )
+                    },
         ) {
             AsyncImage(
                 model = song.thumbnailUrl,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
-                modifier = Modifier.size(30.dp).clip(CircleShape),
+                modifier = Modifier.fillMaxSize(),
             )
-            Column(modifier = Modifier.weight(1f).padding(start = 10.dp)) {
+            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.15f)))
+            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.45f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.75f))))
+        }
+
+        Column(
+            verticalArrangement = Arrangement.SpaceBetween,
+            modifier = Modifier.fillMaxHeight().fillMaxWidth(0.5f).padding(start = 18.dp, end = 4.dp, top = topPadding, bottom = 8.dp),
+        ) {
+            Column {
                 Text(
                     text = song.title,
                     color = Color.White,
-                    fontSize = 13.5.sp,
+                    fontSize = 17.sp,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
                     text = song.artists.joinToArtistString(" ${stringResource(R.string.and)} ") { it.name },
-                    color = Color.White.copy(alpha = 0.55f),
-                    fontSize = 11.5.sp,
+                    color = Color.White.copy(alpha = 0.6f),
+                    fontSize = 13.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
+            }
+            Column {
+                SeekRow(service, song, playback, onTouch)
+                Row(
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    TransportButtons(service, playback, onTouch, buttonSize = 44.dp)
+                }
             }
         }
 
@@ -578,18 +608,13 @@ private fun LyricsMode(
             lines = lines,
             position = playback.position,
             lookingUp = lookingUp,
-            accent = accent,
-            modifier = Modifier.weight(1f).fillMaxWidth(),
+            modifier =
+                Modifier
+                    .align(Alignment.CenterEnd)
+                    .fillMaxHeight()
+                    .fillMaxWidth(0.46f)
+                    .padding(start = 4.dp, end = 16.dp, top = topPadding + 40.dp, bottom = 14.dp),
         )
-
-        SeekRow(service, song, playback, onTouch)
-        Row(
-            horizontalArrangement = Arrangement.SpaceEvenly,
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            TransportButtons(service, playback, onTouch, buttonSize = 40.dp)
-        }
     }
 }
 
@@ -662,45 +687,20 @@ private fun TransportButtons(
     }
 }
 
-/**
- * Centered lyrics: the current line big and white with a soft glow of the artwork colour, the lines around
- * it dimmed and faded out at the top and bottom. The block rolls up on each line change.
- */
+/** The current synced line in white with the next two dimmed below it. The block rolls up on each change. */
 @Composable
 private fun IslandLyrics(
     lines: List<LyricsEntry>,
     position: Long,
     lookingUp: Boolean,
-    accent: Color,
     modifier: Modifier = Modifier,
 ) {
-    Box(
-        contentAlignment = Alignment.Center,
-        modifier =
-            modifier
-                .graphicsLayer {
-                    clip = true
-                    compositingStrategy = CompositingStrategy.Offscreen
-                }.drawWithContent {
-                    drawContent()
-                    drawRect(
-                        brush =
-                            Brush.verticalGradient(
-                                0f to Color.Transparent,
-                                0.16f to Color.Black,
-                                0.8f to Color.Black,
-                                1f to Color.Transparent,
-                            ),
-                        blendMode = BlendMode.DstIn,
-                    )
-                },
-    ) {
+    Box(contentAlignment = Alignment.CenterStart, modifier = modifier) {
         if (lines.isEmpty()) {
             Text(
                 text = stringResource(if (lookingUp) R.string.dynamic_island_lyrics_loading else R.string.dynamic_island_lyrics_none),
                 color = Color.White.copy(alpha = 0.5f),
                 fontSize = 13.sp,
-                textAlign = TextAlign.Center,
             )
             return@Box
         }
@@ -708,43 +708,30 @@ private fun IslandLyrics(
         AnimatedContent(
             targetState = index,
             transitionSpec = {
-                (slideInVertically(tween(300)) { it / 3 } + fadeIn(tween(300))) togetherWith
-                    (slideOutVertically(tween(200)) { -it / 3 } + fadeOut(tween(200)))
+                (slideInVertically(tween(280)) { it / 3 } + fadeIn(tween(280))) togetherWith
+                    (slideOutVertically(tween(180)) { -it / 3 } + fadeOut(tween(180)))
             },
             label = "islandLyrics",
         ) { current ->
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                modifier = Modifier.fillMaxWidth().wrapContentHeight(Alignment.CenterVertically, unbounded = true),
-            ) {
-                Text(
-                    text = lines.getOrNull(current - 1)?.text.orEmpty(),
-                    color = Color.White.copy(alpha = 0.35f),
-                    fontSize = 12.sp,
-                    textAlign = TextAlign.Center,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+            Column(modifier = Modifier.fillMaxWidth()) {
                 Text(
                     text = lines.getOrNull(current)?.text?.ifBlank { "♪" } ?: "",
                     color = Color.White,
-                    fontSize = 16.sp,
-                    lineHeight = 20.sp,
-                    fontWeight = FontWeight.Bold,
-                    textAlign = TextAlign.Center,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    style = TextStyle(shadow = Shadow(color = accent.copy(alpha = 0.85f), blurRadius = 22f)),
-                    modifier = Modifier.padding(vertical = 3.dp),
-                )
-                Text(
-                    text = lines.getOrNull(current + 1)?.text.orEmpty(),
-                    color = Color.White.copy(alpha = 0.35f),
-                    fontSize = 12.sp,
-                    textAlign = TextAlign.Center,
-                    maxLines = 1,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 3,
                     overflow = TextOverflow.Ellipsis,
                 )
+                for (offset in 1..2) {
+                    Text(
+                        text = lines.getOrNull(current + offset)?.text.orEmpty(),
+                        color = Color.White.copy(alpha = 0.4f),
+                        fontSize = 12.sp,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(top = 6.dp),
+                    )
+                }
             }
         }
     }
@@ -771,20 +758,42 @@ private fun IslandButton(
     }
 }
 
-/** Black pane, see-through by [alpha], with a glow of the artwork colour at the bottom and a thin lit rim. */
+/**
+ * Black pane, see-through by [alpha], made to look like a lit glass object: a glossy highlight on top, a glow
+ * of the artwork colour at the bottom, a bright rim in that colour and a thin inner bevel.
+ */
 internal fun Modifier.islandSurface(
     accent: Color,
     shape: androidx.compose.ui.graphics.Shape,
     alpha: Float = SurfaceAlpha,
-): Modifier =
-    clip(shape)
+): Modifier {
+    val light = lerp(Color.White, accent, 0.55f)
+    return clip(shape)
         .background(
             Brush.verticalGradient(
                 0.35f to Color.Black.copy(alpha = alpha),
                 1f to lerp(Color.Black, accent, 0.38f).copy(alpha = alpha),
             ),
+        ).drawBehind {
+            // Gloss across the top and a soft pool of light at the bottom.
+            drawRect(Brush.verticalGradient(0f to Color.White.copy(alpha = 0.16f), 0.38f to Color.Transparent))
+            drawRect(Brush.verticalGradient(0.62f to Color.Transparent, 1f to accent.copy(alpha = 0.22f)))
+        }.drawWithContent {
+            drawContent()
+            // Inner bevel: dark on the upper edge, light on the lower edge, like a rounded lip.
+            inset(1.6.dp.toPx()) {
+                drawOutline(
+                    outline = shape.createOutline(size, layoutDirection, this),
+                    brush = Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.35f), Color.White.copy(alpha = 0.14f))),
+                    style = Stroke(width = 1.dp.toPx()),
+                )
+            }
+        }.border(
+            1.5.dp,
+            Brush.linearGradient(listOf(light.copy(alpha = 0.95f), accent.copy(alpha = 0.4f), light.copy(alpha = 0.75f))),
+            shape,
         )
-        .border(0.75.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.10f), Color.White.copy(alpha = 0.28f))), shape)
+}
 
 /** Four bars that move while music plays and rest as dots when paused. */
 @Composable
