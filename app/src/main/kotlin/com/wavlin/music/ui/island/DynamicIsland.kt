@@ -135,9 +135,13 @@ private val CompactChrome = 61.dp
 private val DefaultCameraGap = 76.dp
 private val ExpandedMaxWidth = 340.dp
 
-/** Lyrics perspective: the far (right) edge is this tall and this far across, compared with the near edge. */
+/** Lyrics perspective: the far (left) edge is this tall and this far across, compared with the near edge. */
 private const val LyricsFarEdgeScale = 0.74f
 private const val LyricsFarEdgeWidth = 0.9f
+
+/** Cover half perspective: the far (right) edge. Milder than the lyrics, because the buttons are in it. */
+private const val CoverFarEdgeScale = 0.82f
+private const val CoverFarEdgeWidth = 0.94f
 private val ExpandedSideMargin = 20.dp
 
 /** Space the open card keeps above itself, so it never touches the top edge of the screen. */
@@ -540,7 +544,10 @@ private fun PlayerMode(
     }
 }
 
-/** Synced lyrics on the left, tilted into the card like 3D text. Cover, title, seek bar and controls on the right. */
+/**
+ * Cover, title, seek bar and controls on the left, synced lyrics on the right. Both halves are drawn in
+ * perspective, the left one receding to the right and the right one receding to the left, like a curved screen.
+ */
 @Composable
 private fun LyricsMode(
     service: MusicService,
@@ -552,69 +559,70 @@ private fun LyricsMode(
     onTouch: () -> Unit,
 ) {
     Box(modifier = Modifier.fillMaxSize()) {
-        // The cover sits on the right and fades out to transparent on its left side, so no edge shows against the card.
         Box(
             modifier =
                 Modifier
-                    .align(Alignment.CenterEnd)
+                    .align(Alignment.CenterStart)
                     .fillMaxHeight()
-                    .fillMaxWidth(0.6f)
-                    .graphicsLayer {
-                        alpha = SurfaceAlpha
-                        compositingStrategy = CompositingStrategy.Offscreen
-                    }.drawWithContent {
-                        drawContent()
-                        drawRect(
-                            brush = Brush.horizontalGradient(0f to Color.Transparent, 0.55f to Color.Black.copy(alpha = 0.6f), 1f to Color.Black),
-                            blendMode = BlendMode.DstIn,
-                        )
-                    },
+                    .fillMaxWidth(0.62f)
+                    .perspectiveTilt(farRight = true, farHeight = CoverFarEdgeScale, farWidth = CoverFarEdgeWidth),
         ) {
-            AsyncImage(
-                model = song.thumbnailUrl,
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize(),
-            )
-            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.15f)))
-            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.45f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.75f))))
-        }
-
-        Column(
-            verticalArrangement = Arrangement.SpaceBetween,
-            modifier =
-                Modifier
-                    .align(Alignment.CenterEnd)
-                    .fillMaxHeight()
-                    .fillMaxWidth(0.5f)
-                    .padding(start = 4.dp, end = 18.dp, top = topPadding, bottom = 8.dp),
-        ) {
-            // Leaves room for the lyrics button in the corner.
-            Column(modifier = Modifier.padding(end = 44.dp)) {
-                Text(
-                    text = song.title,
-                    color = Color.White,
-                    fontSize = 17.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+            // The cover fades out to transparent on its right side, so no edge shows against the card.
+            Box(
+                modifier =
+                    Modifier
+                        .fillMaxSize()
+                        .graphicsLayer {
+                            alpha = SurfaceAlpha
+                            compositingStrategy = CompositingStrategy.Offscreen
+                        }.drawWithContent {
+                            drawContent()
+                            drawRect(
+                                brush = Brush.horizontalGradient(0f to Color.Black, 0.45f to Color.Black.copy(alpha = 0.6f), 1f to Color.Transparent),
+                                blendMode = BlendMode.DstIn,
+                            )
+                        },
+            ) {
+                AsyncImage(
+                    model = song.thumbnailUrl,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
                 )
-                Text(
-                    text = song.artists.joinToArtistString(" ${stringResource(R.string.and)} ") { it.name },
-                    color = Color.White.copy(alpha = 0.6f),
-                    fontSize = 13.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.15f)))
+                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.45f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.75f))))
             }
-            Column {
-                SeekRow(service, song, playback, onTouch)
-                Row(
-                    horizontalArrangement = Arrangement.SpaceEvenly,
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    TransportButtons(service, playback, onTouch, buttonSize = 44.dp)
+
+            Column(
+                verticalArrangement = Arrangement.SpaceBetween,
+                modifier = Modifier.fillMaxHeight().fillMaxWidth(0.8f).padding(start = 18.dp, end = 4.dp, top = topPadding, bottom = 8.dp),
+            ) {
+                Column {
+                    Text(
+                        text = song.title,
+                        color = Color.White,
+                        fontSize = 17.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        text = song.artists.joinToArtistString(" ${stringResource(R.string.and)} ") { it.name },
+                        color = Color.White.copy(alpha = 0.6f),
+                        fontSize = 13.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                Column {
+                    SeekRow(service, song, playback, onTouch)
+                    Row(
+                        horizontalArrangement = Arrangement.SpaceEvenly,
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        TransportButtons(service, playback, onTouch, buttonSize = 44.dp)
+                    }
                 }
             }
         }
@@ -625,13 +633,47 @@ private fun LyricsMode(
             lookingUp = lookingUp,
             modifier =
                 Modifier
-                    .align(Alignment.CenterStart)
+                    .align(Alignment.CenterEnd)
                     .fillMaxHeight()
-                    .fillMaxWidth(0.5f)
-                    .padding(start = 18.dp, end = 4.dp, top = topPadding, bottom = 14.dp),
+                    .fillMaxWidth(0.46f)
+                    .padding(start = 4.dp, end = 16.dp, top = topPadding + 40.dp, bottom = 14.dp),
         )
     }
 }
+
+/**
+ * Draws the content in perspective, as if laid on a wall: one vertical edge keeps its full height and the
+ * other edge is [farHeight] as tall and [farWidth] of the width away. [farRight] picks which edge recedes.
+ * Only the drawing is bent, taps still land on the flat layout.
+ */
+private fun Modifier.perspectiveTilt(
+    farRight: Boolean,
+    farHeight: Float,
+    farWidth: Float,
+): Modifier =
+    drawWithContent {
+        val width = size.width
+        val height = size.height
+        val farInset = height * (1f - farHeight) / 2f
+        val farX = width * farWidth
+        val target =
+            if (farRight) {
+                floatArrayOf(0f, 0f, farX, farInset, farX, height - farInset, 0f, height)
+            } else {
+                floatArrayOf(width - farX, farInset, width, 0f, width, height, width - farX, height - farInset)
+            }
+        val tilt =
+            android.graphics.Matrix().apply {
+                setPolyToPoly(floatArrayOf(0f, 0f, width, 0f, width, height, 0f, height), 0, target, 0, 4)
+            }
+        drawIntoCanvas { canvas ->
+            val native = canvas.nativeCanvas
+            native.save()
+            native.concat(tilt)
+            this@drawWithContent.drawContent()
+            native.restore()
+        }
+    }
 
 @Composable
 private fun SeekRow(
@@ -704,7 +746,7 @@ private fun TransportButtons(
 
 /**
  * The current synced line in white with the next two dimmed below it. The block rolls up on each change and is
- * drawn in perspective, big on its left edge and receding to the right, like text laid onto a wall.
+ * drawn in perspective, big on its right edge and receding to the left, like text laid onto a wall.
  */
 @Composable
 private fun IslandLyrics(
@@ -715,30 +757,7 @@ private fun IslandLyrics(
 ) {
     Box(
         contentAlignment = Alignment.CenterStart,
-        modifier =
-            modifier.drawWithContent {
-                val width = size.width
-                val height = size.height
-                val farInset = height * (1f - LyricsFarEdgeScale) / 2f
-                val farX = width * LyricsFarEdgeWidth
-                val tilt =
-                    android.graphics.Matrix().apply {
-                        setPolyToPoly(
-                            floatArrayOf(0f, 0f, width, 0f, width, height, 0f, height),
-                            0,
-                            floatArrayOf(0f, 0f, farX, farInset, farX, height - farInset, 0f, height),
-                            0,
-                            4,
-                        )
-                    }
-                drawIntoCanvas { canvas ->
-                    val native = canvas.nativeCanvas
-                    native.save()
-                    native.concat(tilt)
-                    this@drawWithContent.drawContent()
-                    native.restore()
-                }
-            },
+        modifier = modifier.perspectiveTilt(farRight = false, farHeight = LyricsFarEdgeScale, farWidth = LyricsFarEdgeWidth),
     ) {
         if (lines.isEmpty()) {
             Text(
