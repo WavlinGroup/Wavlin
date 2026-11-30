@@ -586,9 +586,19 @@ private fun ExpandedIsland(
             }
         }
 
+        // Over the lyrics or the queue the buttons lean the same way as that side; on the flat player page they lie flat.
+        val lean by animateFloatAsState(if (page == CardPage.PLAYER) 0f else 1f, tween(260), label = "islandButtonLean")
         Row(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.align(Alignment.TopEnd).padding(top = topPadding, end = 16.dp),
+            modifier =
+                Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(top = topPadding, end = 16.dp)
+                    .perspectiveTilt(
+                        farRight = false,
+                        farHeight = 1f - (1f - LyricsFarEdgeScale) * lean,
+                        farWidth = 1f - (1f - LyricsFarEdgeWidth) * lean,
+                    ),
         ) {
             PageButton(R.drawable.queue_music) {
                 touch()
@@ -609,7 +619,13 @@ private fun PageButton(
 ) {
     Box(
         contentAlignment = Alignment.Center,
-        modifier = Modifier.size(36.dp).clip(CircleShape).background(Color.White).clickable(onClick = onClick),
+        modifier =
+            Modifier
+                .size(36.dp)
+                .clip(CircleShape)
+                // Lit from above, so the button reads as a raised disc.
+                .background(Brush.verticalGradient(listOf(Color.White, Color(0xFFC4C8D0))))
+                .clickable(onClick = onClick),
     ) {
         Icon(painter = painterResource(icon), contentDescription = null, tint = Color.Black, modifier = Modifier.size(20.dp))
     }
