@@ -9,6 +9,9 @@ import androidx.lifecycle.compose.currentStateAsState
 import androidx.lifecycle.Lifecycle
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.runtime.withFrameNanos
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.flow.first
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.LaunchedEffect
@@ -60,7 +63,10 @@ fun AmbientBackdrop(
     animated: Boolean = true,
     /** Scales the colour strength, for themes that must stay near black. */
     dim: Float = 1f,
+    /** True while the drift should hold still (a page is scrolling), so glass on top is not redrawn every tick. */
+    paused: () -> Boolean = { false },
 ) {
+    val pausedNow = rememberUpdatedState(paused)
     val scheme = MaterialTheme.colorScheme
     val first by animateColorAsState(scheme.primaryContainer, tween(900), label = "ambientFirst")
     // Neighbouring hues of the same colour, so the pools read as different colours that flow into each other.
@@ -86,6 +92,11 @@ fun AmbientBackdrop(
         if (powerSave || animationsOff) return@LaunchedEffect
         var last = withFrameNanos { it }
         while (true) {
+            if (pausedNow.value()) {
+                // Nothing is scheduled while paused. The clock restarts on resume, so the drift continues without a jump.
+                snapshotFlow { pausedNow.value() }.first { !it }
+                last = withFrameNanos { it }
+            }
             val now = withFrameNanos { it }
             val elapsed = now - last
             if (elapsed >= FrameStepNanos) {

@@ -72,6 +72,8 @@ fun Modifier.appleGlass(
     val pink = LocalPinkLilyTheme.current
     val tint = tintAlpha ?: if (pink) 0.38f else if (isDark) 0.22f else 0.28f
     val tintColor = if (pink) PinkGlassTint else if (isDark) Color.Black else Color.White
+    // The ambient layer holds only soft gradients, so a blur pass over it changes no pixel you can see but costs a full pass.
+    val ambientSource = backdrop != null && backdrop === LocalAmbientLayer.current
     if (backdrop == null || !appleGlassSupported()) {
         // No sampleable backdrop (inside screen content, or pre-Android 13): Haze blur with the same tint.
         return this
@@ -89,7 +91,7 @@ fun Modifier.appleGlass(
                 contrast = 1f,
                 saturation = if (pink) 1.05f else saturation,
             )
-            blur(7f.dp.toPx())
+            if (!ambientSource) blur(7f.dp.toPx())
             if (lensEnabled) {
                 lens(minOf(size.minDimension / 4f, 24.dp.toPx()), minOf(size.minDimension / 2f, 32.dp.toPx()), false)
             }

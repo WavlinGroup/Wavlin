@@ -1038,6 +1038,7 @@ class MainActivity : ComponentActivity() {
                 var showAccountDialog by remember { mutableStateOf(false) }
 
                 val dockScroll = com.wavlin.music.ui.kit.rememberDockScrollState()
+                val glassMotion = com.wavlin.music.ui.kit.rememberGlassMotion()
                 LaunchedEffect(navBackStackEntry) { dockScroll.expand() }
 
                 val baseBg = if (pureBlack) Color.Black else MaterialTheme.colorScheme.surfaceContainer
@@ -1450,6 +1451,7 @@ class MainActivity : ComponentActivity() {
                         Box(
                             Modifier
                                 .fillMaxSize()
+                                .nestedScroll(glassMotion.connection)
                                 .then(if (wavlinAll) Modifier.nestedScroll(dockScroll.connection) else Modifier),
                         ) {
                         if (backdropVisible) {
@@ -1457,6 +1459,7 @@ class MainActivity : ComponentActivity() {
                                 modifier = Modifier.matchParentSize().layerBackdrop(ambientLayer),
                                 animated = !stillGlassBackdrop,
                                 dim = if (pureBlack) 0.6f else 1f,
+                                paused = { glassMotion.scrolling },
                             )
                         }
                         Row(
