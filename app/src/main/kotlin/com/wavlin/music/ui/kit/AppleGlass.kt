@@ -107,7 +107,7 @@ fun Modifier.appleGlass(
 /** Artwork corner shape: Apple Music uses noticeably rounder cover art than the Material default. */
 @Composable
 fun artworkShape(): RoundedCornerShape =
-    RoundedCornerShape(if (LocalInterfaceAppleMusic.current) 8.dp else ThumbnailCornerRadius)
+    RoundedCornerShape(if (LocalInterfaceAppleMusic.current) 14.dp else ThumbnailCornerRadius)
 
 /** Rim light: bright where a top-left light would catch the edge, nearly gone along the sides, a faint return at the bottom right. */
 private fun glassRimBrush(isDark: Boolean, end: Offset = Offset(600f, 600f)): Brush {

@@ -12,13 +12,11 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.dp
@@ -31,10 +29,12 @@ import com.kyant.backdrop.backdrops.LayerBackdrop
  */
 val LocalAmbientLayer = staticCompositionLocalOf<LayerBackdrop?> { null }
 
-/** True when [pageGlass] draws real liquid glass instead of doing nothing. */
+/**
+ * Page content (cards, rows, buttons, settings groups) stays flat, like Mochy Music. Liquid glass is kept for the dock, the
+ * mini player, menus and dialogs, so the pages stay calm and the chrome stands out. [pageGlass] does nothing while this is false.
+ */
 @Composable
-fun pageGlassAvailable(): Boolean =
-    LocalInterfaceAppleMusic.current && LocalAmbientLayer.current != null && appleGlassSupported()
+fun pageGlassAvailable(): Boolean = false
 
 /**
  * Liquid glass for cards and buttons inside pages (Apple Music style). It bends the moving backdrop behind it. Without
@@ -69,12 +69,10 @@ fun Modifier.wavlinPanel(
     flat: Boolean = false,
 ): Modifier {
     if (!LocalWavlinLayout.current) return this.clip(shape).background(fill)
-    val onSurface = MaterialTheme.colorScheme.onSurface
     if (!flat && pageGlassAvailable()) {
         return pageGlass(shape, 0.1f, lens = false).clip(shape)
     }
-    val rim = Brush.verticalGradient(listOf(onSurface.copy(alpha = 0.2f), onSurface.copy(alpha = 0.04f)))
-    return this.clip(shape).background(fill).border(0.75.dp, rim, shape)
+    return this.clip(shape).background(fill)
 }
 
 /** A [Surface] for cards: in the Wavlin layout it becomes a [wavlinPanel] (glass or lit rim), elsewhere it is the plain Surface. */
@@ -86,7 +84,7 @@ fun WavlinSurface(
     content: @Composable () -> Unit,
 ) {
     if (LocalWavlinLayout.current) {
-        Box(modifier.wavlinPanel(shape, color.copy(alpha = 0.62f))) {
+        Box(modifier.wavlinPanel(shape, color.copy(alpha = 0.92f))) {
             CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) { content() }
         }
     } else {

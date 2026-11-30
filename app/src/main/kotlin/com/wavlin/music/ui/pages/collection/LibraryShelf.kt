@@ -176,13 +176,6 @@ private fun BentoTile(
                     Modifier.clip(shape).background(container)
                 },
             )
-            .then(
-                if (appleMusic && !glass) {
-                    Modifier.border(BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant), shape)
-                } else {
-                    Modifier
-                },
-            )
             .clickable(interactionSource = interactionSource, indication = null, onClick = onClick),
         contentAlignment = if (chip) Alignment.CenterStart else Alignment.TopStart,
     ) {
@@ -293,13 +286,6 @@ fun LibrarySleeveCard(
                     Modifier.pageGlass(shape, 0.1f).clip(shape).background(container.copy(alpha = 0.2f))
                 } else {
                     Modifier.clip(shape).background(container)
-                },
-            )
-            .then(
-                if (appleMusic && !glass) {
-                    Modifier.border(BorderStroke(0.5.dp, colors.outlineVariant), shape)
-                } else {
-                    Modifier
                 },
             )
             .clickable(interactionSource = interactionSource, indication = null, onClick = onClick),

@@ -72,16 +72,12 @@ fun Material3SettingsGroup(
     }
 }
 
-/** Settings card of the Wavlin layout: soft glass fill with a light rim that is brighter on top, like a lit edge. */
+/** Settings card of the Wavlin layout: a flat tonal fill with no outline, like the rows of Mochy Music. */
 @Composable
-private fun Modifier.wavlinGlassGroup(shape: Shape, fill: Color): Modifier {
-    val onSurface = MaterialTheme.colorScheme.onSurface
-    val rim = Brush.verticalGradient(listOf(onSurface.copy(alpha = 0.2f), onSurface.copy(alpha = 0.04f)))
-    return this
+private fun Modifier.wavlinFlatGroup(shape: Shape, fill: Color): Modifier =
+    this
         .clip(shape)
         .background(fill)
-        .border(0.75.dp, rim, shape)
-}
 
 /**
  * Data class for Material 3 settings item
@@ -152,11 +148,9 @@ private fun ClearSettingsGroup(
                     if (pinkLily) {
                         base.pinkGlass(shape, floating = false)
                     } else if (wavlinLayout) {
-                        base.wavlinGlassGroup(
+                        base.wavlinFlatGroup(
                             shape,
-                            MaterialTheme.colorScheme.surfaceContainerHigh.copy(
-                                alpha = if (LocalAmbientBackdrop.current) 0.42f else 0.62f,
-                            ),
+                            MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.92f),
                         )
                     } else {
                         base
@@ -227,7 +221,7 @@ private fun AppleSettingsGroup(
                             .pageGlass(shape, tintAlpha = 0.12f, lens = false)
                             .clip(shape)
                     } else if (wavlinLayout) {
-                        base.wavlinGlassGroup(shape, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f))
+                        base.wavlinFlatGroup(shape, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f))
                     } else {
                         base
                             .clip(shape)
