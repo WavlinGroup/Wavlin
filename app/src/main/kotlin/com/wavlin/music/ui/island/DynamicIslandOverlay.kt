@@ -5,6 +5,7 @@
 
 package com.wavlin.music.ui.island
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
 import android.graphics.PixelFormat
@@ -494,6 +495,18 @@ class DynamicIslandOverlay(
         // The display's own width, so a rotation that the app resources have not caught up with yet does not skew it.
         val screenWidthPx = realDisplayWidthPx() ?: service.resources.displayMetrics.widthPixels
         val screenWidth = (screenWidthPx / density).dp
+        // A normal app overlay is drawn under the status bar, which then takes every tap meant for the island.
+        // Without the accessibility service the floating island therefore sits just below the bar.
+        if (!accessibility && !landscape) {
+            return Placement(
+                layout = islandLayout(screenWidth = screenWidth, compactHeight = 32.dp),
+                density = density,
+                screenWidthPx = screenWidthPx,
+                xPx = 0,
+                yPx = statusBarHeightPx() + (CompactTopGapDp * density).toInt(),
+                accessibility = false,
+            )
+        }
         val hole = findCameraCutout(windowManager, screenWidthPx)
 
         if (hole == null) {
@@ -537,6 +550,12 @@ class DynamicIslandOverlay(
             yPx = yPx.toInt(),
             accessibility = accessibility,
         )
+    }
+
+    @SuppressLint("DiscouragedApi", "InternalInsetResource")
+    private fun statusBarHeightPx(): Int {
+        val id = service.resources.getIdentifier("status_bar_height", "dimen", "android")
+        return if (id > 0) service.resources.getDimensionPixelSize(id) else 0
     }
 
     @Suppress("DEPRECATION")
