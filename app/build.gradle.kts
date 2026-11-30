@@ -520,6 +520,8 @@ dependencies {
     implementation(project(":betterlyrics"))
     implementation(project(":shazamkit"))
     implementation(project(":paxsenix"))
+    implementation(project(":directlyrics"))
+    implementation(project(":simpmusic"))
 
     implementation(libs.ktor.client.core)
     implementation(libs.ktor.client.cio)

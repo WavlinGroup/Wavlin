@@ -243,7 +243,7 @@ internal object LyricsGrading {
     private val PreferredHindiProviders = setOf("BetterLyrics", "LyricsPlus")
 
     // Chinese services: believed first-hand only for Chinese songs.
-    private val ChineseSources = setOf("Kugou")
+    private val ChineseSources = setOf("Kugou", "NetEase", "QQMusic")
 
     private const val LatinPrefix = "latin:"
     private const val DuetPoints = 4

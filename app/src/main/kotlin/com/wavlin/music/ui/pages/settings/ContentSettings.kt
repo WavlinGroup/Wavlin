@@ -65,6 +65,12 @@ import com.wavlin.music.core.config.EnableKugouKey
 import com.wavlin.music.core.config.EnableLrcLibKey
 import com.wavlin.music.core.config.EnablePaxsenixKey
 import com.wavlin.music.core.config.EnableLyricsPlus
+import com.wavlin.music.core.config.EnableDeezerLyricsKey
+import com.wavlin.music.core.config.EnableLrcRedKey
+import com.wavlin.music.core.config.EnableNetEaseKey
+import com.wavlin.music.core.config.EnableQQMusicKey
+import com.wavlin.music.core.config.EnableSimpMusicKey
+import com.wavlin.music.core.config.EnableUnisonKey
 import com.wavlin.music.core.config.HideExplicitKey
 import com.wavlin.music.core.config.HideVideoSongsKey
 import com.wavlin.music.core.config.HideYoutubeShortsKey
@@ -125,6 +131,12 @@ fun ContentSettings(
     val (enableBetterLyrics, onEnableBetterLyricsChange) = rememberPreference(key = EnableBetterLyricsKey, defaultValue = true)
     val (enablePaxsenix, onEnablePaxsenixChange) = rememberPreference(key = EnablePaxsenixKey, defaultValue = true)
     val (enableLyricsPlus, onEnableLyricsPlusChange) = rememberPreference(key = EnableLyricsPlus, defaultValue = true)
+    val (enableUnison, onEnableUnisonChange) = rememberPreference(key = EnableUnisonKey, defaultValue = true)
+    val (enableSimpMusic, onEnableSimpMusicChange) = rememberPreference(key = EnableSimpMusicKey, defaultValue = true)
+    val (enableNetEase, onEnableNetEaseChange) = rememberPreference(key = EnableNetEaseKey, defaultValue = true)
+    val (enableQQMusic, onEnableQQMusicChange) = rememberPreference(key = EnableQQMusicKey, defaultValue = true)
+    val (enableDeezerLyrics, onEnableDeezerLyricsChange) = rememberPreference(key = EnableDeezerLyricsKey, defaultValue = true)
+    val (enableLrcRed, onEnableLrcRedChange) = rememberPreference(key = EnableLrcRedKey, defaultValue = true)
     val (lyricsProviderOrder, onLyricsProviderOrderChange) = rememberPreference(
         key = LyricsProviderOrderKey,
         defaultValue = LyricsProviderRegistry.serializeProviderOrder(LyricsProviderRegistry.getDefaultProviderOrder())
@@ -169,6 +181,12 @@ fun ContentSettings(
             "LyricsPlus" to "LyricsPlus",
             "YouTubeSubtitle" to "YouTube Subtitles",
             "YouTube" to "YouTube",
+            "Unison" to "Unison",
+            "SimpMusic" to "SimpMusic",
+            "NetEase" to "NetEase",
+            "QQMusic" to "QQ Music",
+            "Deezer" to "Deezer",
+            "LrcRed" to "lrc.red",
         )
 
     var showProxyConfigurationDialog by rememberSaveable {
@@ -514,6 +532,12 @@ fun ContentSettings(
                             }
                         )
                     }
+                    LyricsProviderToggleRow(R.string.enable_unison, R.string.enable_unison_desc, enableUnison, onEnableUnisonChange)
+                    LyricsProviderToggleRow(R.string.enable_lrcred, R.string.enable_lrcred_desc, enableLrcRed, onEnableLrcRedChange)
+                    LyricsProviderToggleRow(R.string.enable_simpmusic, R.string.enable_simpmusic_desc, enableSimpMusic, onEnableSimpMusicChange)
+                    LyricsProviderToggleRow(R.string.enable_deezer_lyrics, R.string.enable_deezer_lyrics_desc, enableDeezerLyrics, onEnableDeezerLyricsChange)
+                    LyricsProviderToggleRow(R.string.enable_netease, R.string.enable_netease_desc, enableNetEase, onEnableNetEaseChange)
+                    LyricsProviderToggleRow(R.string.enable_qqmusic, R.string.enable_qqmusic_desc, enableQQMusic, onEnableQQMusicChange)
                     Column(modifier = Modifier.padding(2.dp)) {
                         Text(
                             text = stringResource(R.string.youtube_music_lyrics_note),
@@ -610,11 +634,21 @@ fun ContentSettings(
             "BetterLyrics".takeIf { enableBetterLyrics },
             "Paxsenix".takeIf { enablePaxsenix },
             "LyricsPlus".takeIf { enableLyricsPlus },
+            "Unison".takeIf { enableUnison },
+            "LrcRed".takeIf { enableLrcRed },
+            "SimpMusic".takeIf { enableSimpMusic },
+            "Deezer".takeIf { enableDeezerLyrics },
+            "NetEase".takeIf { enableNetEase },
+            "QQMusic".takeIf { enableQQMusic },
         ).filterNotNull().toSet()
         val lyricsIcon = painterResource(R.drawable.lyrics)
         val draggableItems = remember { mutableStateListOf<DraggableLyricsProviderItem>() }
 
-        LaunchedEffect(normalizedOrder, enableLrclib, enableKugou, enableBetterLyrics, enablePaxsenix, enableLyricsPlus) {
+        LaunchedEffect(
+            normalizedOrder,
+            enableLrclib, enableKugou, enableBetterLyrics, enablePaxsenix, enableLyricsPlus,
+            enableUnison, enableLrcRed, enableSimpMusic, enableDeezerLyrics, enableNetEase, enableQQMusic,
+        ) {
             val orderedEnabledProviders = normalizedOrder.filter { it in enabledProviders }
             draggableItems.clear()
             draggableItems.addAll(
@@ -1040,4 +1074,38 @@ fun ContentSettings(
             }
         }
     )
+}
+
+@Composable
+private fun LyricsProviderToggleRow(
+    @androidx.annotation.StringRes title: Int,
+    @androidx.annotation.StringRes description: Int,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(stringResource(title))
+            Text(
+                text = stringResource(description),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        Switch(
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+            thumbContent = {
+                Icon(
+                    painter = painterResource(id = if (checked) R.drawable.check else R.drawable.close),
+                    contentDescription = null,
+                    modifier = Modifier.size(SwitchDefaults.IconSize)
+                )
+            }
+        )
+    }
 }

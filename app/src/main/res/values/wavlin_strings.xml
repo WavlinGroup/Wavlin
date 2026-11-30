@@ -1305,4 +1305,16 @@
     <string name="voice_speak_no_result">Sorry, I could not find a song for that.</string>
     <string name="voice_speak_network">Sorry, voice search needs an internet connection.</string>
     <string name="voice_speak_failed">Sorry, something went wrong.</string>
+    <string name="enable_unison">Enable Unison</string>
+    <string name="enable_unison_desc">Crowdsourced word-synced lyrics from the Better Lyrics community</string>
+    <string name="enable_simpmusic">Enable SimpMusic</string>
+    <string name="enable_simpmusic_desc">Community lyrics looked up by YouTube video</string>
+    <string name="enable_netease">Enable NetEase</string>
+    <string name="enable_netease_desc">Lyrics from NetEase Cloud Music, mostly used for Chinese songs</string>
+    <string name="enable_qqmusic">Enable QQ Music</string>
+    <string name="enable_qqmusic_desc">Lyrics from QQ Music, mostly used for Chinese songs</string>
+    <string name="enable_deezer_lyrics">Enable Deezer lyrics</string>
+    <string name="enable_deezer_lyrics_desc">Synchronized lyrics from Deezer</string>
+    <string name="enable_lrcred">Enable lrc.red</string>
+    <string name="enable_lrcred_desc">Word-synced lyrics from lrc.red</string>
 </resources>
