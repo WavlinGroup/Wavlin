@@ -71,12 +71,15 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.inset
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
@@ -84,6 +87,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
@@ -130,6 +134,10 @@ private val NotchExpandedCorner = 28.dp
 private val CompactChrome = 61.dp
 private val DefaultCameraGap = 76.dp
 private val ExpandedMaxWidth = 340.dp
+
+/** Lyrics perspective: the far (right) edge is this tall and this far across, compared with the near edge. */
+private const val LyricsFarEdgeScale = 0.74f
+private const val LyricsFarEdgeWidth = 0.9f
 private val ExpandedSideMargin = 20.dp
 
 /** Space the open card keeps above itself, so it never touches the top edge of the screen. */
@@ -532,7 +540,7 @@ private fun PlayerMode(
     }
 }
 
-/** Big cover fading out on the left with title, seek bar and controls, synced lyrics on the right. */
+/** Synced lyrics on the left, tilted into the card like 3D text. Cover, title, seek bar and controls on the right. */
 @Composable
 private fun LyricsMode(
     service: MusicService,
@@ -544,10 +552,11 @@ private fun LyricsMode(
     onTouch: () -> Unit,
 ) {
     Box(modifier = Modifier.fillMaxSize()) {
-        // The cover fades out to transparent on its right side, so no edge shows against the card.
+        // The cover sits on the right and fades out to transparent on its left side, so no edge shows against the card.
         Box(
             modifier =
                 Modifier
+                    .align(Alignment.CenterEnd)
                     .fillMaxHeight()
                     .fillMaxWidth(0.6f)
                     .graphicsLayer {
@@ -556,7 +565,7 @@ private fun LyricsMode(
                     }.drawWithContent {
                         drawContent()
                         drawRect(
-                            brush = Brush.horizontalGradient(0f to Color.Black, 0.45f to Color.Black.copy(alpha = 0.6f), 1f to Color.Transparent),
+                            brush = Brush.horizontalGradient(0f to Color.Transparent, 0.55f to Color.Black.copy(alpha = 0.6f), 1f to Color.Black),
                             blendMode = BlendMode.DstIn,
                         )
                     },
@@ -573,9 +582,15 @@ private fun LyricsMode(
 
         Column(
             verticalArrangement = Arrangement.SpaceBetween,
-            modifier = Modifier.fillMaxHeight().fillMaxWidth(0.5f).padding(start = 18.dp, end = 4.dp, top = topPadding, bottom = 8.dp),
+            modifier =
+                Modifier
+                    .align(Alignment.CenterEnd)
+                    .fillMaxHeight()
+                    .fillMaxWidth(0.5f)
+                    .padding(start = 4.dp, end = 18.dp, top = topPadding, bottom = 8.dp),
         ) {
-            Column {
+            // Leaves room for the lyrics button in the corner.
+            Column(modifier = Modifier.padding(end = 44.dp)) {
                 Text(
                     text = song.title,
                     color = Color.White,
@@ -610,10 +625,10 @@ private fun LyricsMode(
             lookingUp = lookingUp,
             modifier =
                 Modifier
-                    .align(Alignment.CenterEnd)
+                    .align(Alignment.CenterStart)
                     .fillMaxHeight()
-                    .fillMaxWidth(0.46f)
-                    .padding(start = 4.dp, end = 16.dp, top = topPadding + 40.dp, bottom = 14.dp),
+                    .fillMaxWidth(0.5f)
+                    .padding(start = 18.dp, end = 4.dp, top = topPadding, bottom = 14.dp),
         )
     }
 }
@@ -687,7 +702,10 @@ private fun TransportButtons(
     }
 }
 
-/** The current synced line in white with the next two dimmed below it. The block rolls up on each change. */
+/**
+ * The current synced line in white with the next two dimmed below it. The block rolls up on each change and is
+ * drawn in perspective, big on its left edge and receding to the right, like text laid onto a wall.
+ */
 @Composable
 private fun IslandLyrics(
     lines: List<LyricsEntry>,
@@ -695,7 +713,33 @@ private fun IslandLyrics(
     lookingUp: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    Box(contentAlignment = Alignment.CenterStart, modifier = modifier) {
+    Box(
+        contentAlignment = Alignment.CenterStart,
+        modifier =
+            modifier.drawWithContent {
+                val width = size.width
+                val height = size.height
+                val farInset = height * (1f - LyricsFarEdgeScale) / 2f
+                val farX = width * LyricsFarEdgeWidth
+                val tilt =
+                    android.graphics.Matrix().apply {
+                        setPolyToPoly(
+                            floatArrayOf(0f, 0f, width, 0f, width, height, 0f, height),
+                            0,
+                            floatArrayOf(0f, 0f, farX, farInset, farX, height - farInset, 0f, height),
+                            0,
+                            4,
+                        )
+                    }
+                drawIntoCanvas { canvas ->
+                    val native = canvas.nativeCanvas
+                    native.save()
+                    native.concat(tilt)
+                    this@drawWithContent.drawContent()
+                    native.restore()
+                }
+            },
+    ) {
         if (lines.isEmpty()) {
             Text(
                 text = stringResource(if (lookingUp) R.string.dynamic_island_lyrics_loading else R.string.dynamic_island_lyrics_none),
@@ -717,10 +761,12 @@ private fun IslandLyrics(
                 Text(
                     text = lines.getOrNull(current)?.text?.ifBlank { "♪" } ?: "",
                     color = Color.White,
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 17.sp,
+                    lineHeight = 21.sp,
+                    fontWeight = FontWeight.ExtraBold,
                     maxLines = 3,
                     overflow = TextOverflow.Ellipsis,
+                    style = TextStyle(shadow = Shadow(color = Color.White.copy(alpha = 0.55f), blurRadius = 14f)),
                 )
                 for (offset in 1..2) {
                     Text(
