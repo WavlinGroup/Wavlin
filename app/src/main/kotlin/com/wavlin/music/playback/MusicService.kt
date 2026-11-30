@@ -3804,6 +3804,36 @@ class MusicService :
         }
     }
 
+    /** Lyrics auto offset: the lyrics offset sheet starts it and shows how it is going. */
+    private var lyricsAutoSyncInit = false
+    val lyricsAutoSync by lazy {
+        lyricsAutoSyncInit = true
+        com.wavlin.music.integration.lyrics.LyricsAutoSync(
+            dataSourceFactory = { createDataSourceFactory() },
+            saveOffset = { songId, offsetMs -> database.query { updateLyricsOffset(songId, offsetMs) } },
+            onUnwatchedResult = ::announceLyricsSync,
+        )
+    }
+
+    /** Lines the playing song's lyrics up with its singing, listening through the player's own data source. */
+    fun autoSyncLyrics(lines: List<com.wavlin.music.integration.lyrics.LyricsEntry>, currentOffsetMs: Int) {
+        val item = player.currentMediaItem ?: return
+        val uri = item.localConfiguration?.uri ?: item.mediaId.toUri()
+        val durationMs = player.duration.takeIf { it != C.TIME_UNSET && it > 0 }
+            ?: player.currentMetadata?.duration?.times(1_000L) ?: 0L
+        lyricsAutoSync.start(item.mediaId, uri, item.mediaId, durationMs, lines, currentOffsetMs)
+    }
+
+    /** A sync that finished with its sheet closed says how it went. */
+    private fun announceLyricsSync(state: com.wavlin.music.integration.lyrics.LyricsAutoSync.State) {
+        val text = when (state) {
+            is com.wavlin.music.integration.lyrics.LyricsAutoSync.State.Synced -> getString(R.string.lyrics_offset_synced_toast)
+            is com.wavlin.music.integration.lyrics.LyricsAutoSync.State.Failed -> state.message
+            else -> return
+        }
+        Handler(Looper.getMainLooper()).post { Toast.makeText(this, text, Toast.LENGTH_SHORT).show() }
+    }
+
     private fun createStreamDataSourceFactory(): DataSource.Factory {
         return ResolvingDataSource.Factory(createCacheDataSource()) { dataSpec ->
             val mediaId = dataSpec.key ?: error("No media id")
@@ -4301,6 +4331,7 @@ class MusicService :
         }
         audioManager.unregisterAudioDeviceCallback(audioDeviceCallback)
         castConnectionHandler?.release()
+        if (lyricsAutoSyncInit) lyricsAutoSync.release()
         if (dataStore.get(PersistentQueueKey, true)) {
             saveQueueToDisk()
         }

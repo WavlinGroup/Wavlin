@@ -1561,6 +1561,9 @@ interface DatabaseDao {
         incrementPlayCount(songId, time.year, time.monthValue)
     }
 
+    @Query("UPDATE song SET lyricsOffset = :offsetMs WHERE id = :songId")
+    fun updateLyricsOffset(songId: String, offsetMs: Int)
+
     @Transaction
     @Query("UPDATE song SET inLibrary = :inLibrary WHERE id = :songId")
     fun inLibrary(

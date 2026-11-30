@@ -1317,4 +1317,18 @@
     <string name="enable_deezer_lyrics_desc">Synchronized lyrics from Deezer</string>
     <string name="enable_lrcred">Enable lrc.red</string>
     <string name="enable_lrcred_desc">Word-synced lyrics from lrc.red</string>
+    <string name="lyrics_offset_listening">listening… %1$d%%</string>
+    <string name="lyrics_offset_matching">matching…</string>
+    <string name="lyrics_offset_auto">auto offset</string>
+    <string name="lyrics_offset_done">done</string>
+    <string name="lyrics_offset_needs_timed">Auto offset needs lyrics timed by line or by word. Plain lyrics have no timing to move.</string>
+    <string name="lyrics_offset_status_listening">Listening for where the singing starts and stops…</string>
+    <string name="lyrics_offset_status_matching">Lining each line up with its singing…</string>
+    <string name="lyrics_offset_status_idle">Listens to the song and lines the lyrics up with the singing.</string>
+    <string name="lyrics_offset_already_in_time">The lyrics were already in time with the singing.</string>
+    <string name="lyrics_offset_moved_earlier">Lyrics moved %1$d ms earlier to meet the singing.</string>
+    <string name="lyrics_offset_moved_later">Lyrics moved %1$d ms later to meet the singing.</string>
+    <string name="lyrics_offset_best_guess">It\'s a best guess, so check it by ear.</string>
+    <string name="lyrics_offset_drift">The timing also drifts by %1$s s over the song, so it\'s set to fit the middle best.</string>
+    <string name="lyrics_offset_synced_toast">Lyrics synced to the singing</string>
 </resources>

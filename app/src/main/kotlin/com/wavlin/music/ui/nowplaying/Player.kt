@@ -1331,6 +1331,7 @@ fun BottomSheetPlayer(
                                                             bottomSheetPageState.show {
                                                                 ShowOffsetDialog(
                                                                     songProvider = { currentSong?.song },
+                                                                    onDismiss = { bottomSheetPageState.dismiss() },
                                                                 )
                                                             }
                                                         },
@@ -1733,6 +1734,7 @@ fun BottomSheetPlayer(
                                                     bottomSheetPageState.show {
                                                         ShowOffsetDialog(
                                                             songProvider = { currentSong?.song },
+                                                            onDismiss = { bottomSheetPageState.dismiss() },
                                                         )
                                                     }
                                                 },
