@@ -1872,7 +1872,7 @@ fun BottomSheetPlayer(
                                     contentDescription = null,
                                     modifier =
                                         Modifier.size(
-                                            if (appleMusicPlayer) 44.dp else if (wavlinPlayer) 40.dp else 32.dp,
+                                            if (appleMusicPlayer) 52.dp else if (wavlinPlayer) 40.dp else 32.dp,
                                         ),
                                 )
                             }
@@ -1923,8 +1923,6 @@ fun BottomSheetPlayer(
                                     Modifier
                                         .height(if (appleMusicPlayer || wavlinPlayer) 80.dp else 68.dp)
                                         .weight(if (appleMusicPlayer) 1f else playPauseWeight)
-                                        // Apple Music: the play button is a liquid glass capsule over the artwork.
-                                        .then(if (appleMusicPlayer) Modifier.appleGlass(RoundedCornerShape(50), tintAlpha = 0.14f) else Modifier)
                                         .focusRequester(focusRequester),
                             ) {
                                 Row(
@@ -1949,7 +1947,7 @@ fun BottomSheetPlayer(
                                         modifier =
                                             Modifier
                                                 .size(
-                                                    if (appleMusicPlayer) 64.dp else if (wavlinPlayer) 44.dp else 32.dp,
+                                                    if (appleMusicPlayer) 76.dp else if (wavlinPlayer) 44.dp else 32.dp,
                                                 ).graphicsLayer {
                                                     scaleX = playIconPop.value
                                                     scaleY = playIconPop.value
@@ -1993,7 +1991,7 @@ fun BottomSheetPlayer(
                                     contentDescription = null,
                                     modifier =
                                         Modifier.size(
-                                            if (appleMusicPlayer) 44.dp else if (wavlinPlayer) 40.dp else 32.dp,
+                                            if (appleMusicPlayer) 52.dp else if (wavlinPlayer) 40.dp else 32.dp,
                                         ),
                                 )
                             }

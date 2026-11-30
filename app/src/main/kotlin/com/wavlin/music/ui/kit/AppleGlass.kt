@@ -66,11 +66,11 @@ fun Modifier.appleGlass(
     /** The lens is an AGSL shader that runs on every pixel of the surface, so big surfaces (the menu sheet) turn it off. */
     lensEnabled: Boolean = LocalLensEnabled.current,
     /** Colour boost of the sampled backdrop. Inside pages it is lower than on the mini player, which sees real content. */
-    saturation: Float = if (LocalGlassBackdrop.current == null) 0.45f else 1.5f,
+    saturation: Float = if (LocalGlassBackdrop.current == null) 0.45f else 1.1f,
 ): Modifier {
     val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
     val pink = LocalPinkLilyTheme.current
-    val tint = tintAlpha ?: if (pink) 0.38f else if (isDark) 0.22f else 0.28f
+    val tint = tintAlpha ?: if (pink) 0.38f else if (isDark) 0.36f else 0.28f
     val tintColor = if (pink) PinkGlassTint else if (isDark) Color.Black else Color.White
     // The ambient layer holds only soft gradients, so a blur pass over it changes no pixel you can see but costs a full pass.
     val ambientSource = backdrop != null && backdrop === LocalAmbientLayer.current
@@ -91,7 +91,7 @@ fun Modifier.appleGlass(
                 contrast = 1f,
                 saturation = if (pink) 1.05f else saturation,
             )
-            if (!ambientSource) blur(7f.dp.toPx())
+            if (!ambientSource) blur(16f.dp.toPx())
             if (lensEnabled) {
                 lens(minOf(size.minDimension / 4f, 24.dp.toPx()), minOf(size.minDimension / 2f, 32.dp.toPx()), false)
             }
