@@ -131,6 +131,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import timber.log.Timber
+import androidx.compose.foundation.layout.BoxScope
 
 private const val PausedHideMs = 30_000L
 private const val ExpandedIdleMs = 8_000L
@@ -152,8 +153,8 @@ private val DefaultCameraGap = 76.dp
 private val ExpandedMaxWidth = 340.dp
 
 /** Lyrics perspective: the far (left) edge is this tall and this far across, compared with the near edge. */
-private const val LyricsFarEdgeScale = 0.74f
-private const val LyricsFarEdgeWidth = 0.9f
+internal const val LyricsFarEdgeScale = 0.74f
+internal const val LyricsFarEdgeWidth = 0.9f
 
 /** Cover half perspective: the far (right) edge. Milder than the lyrics, because the buttons are in it. */
 private const val CoverFarEdgeScale = 0.82f
@@ -198,6 +199,8 @@ internal fun islandLayout(
     expandedTopGap = expandedTopGap,
     notch = notch,
 )
+
+private enum class CardPage { PLAYER, LYRICS, QUEUE }
 
 private data class Playback(
     val playing: Boolean = false,
@@ -517,7 +520,7 @@ private fun ExpandedIsland(
         }
     }
 
-    var showLyrics by remember { mutableStateOf(false) }
+    var page by remember { mutableStateOf(CardPage.PLAYER) }
     var dragUp by remember { mutableFloatStateOf(0f) }
     val touch: () -> Unit = { lastTouchMs = SystemClock.uptimeMillis() }
     val topPadding = 14.dp + layout.expandedTopInset
@@ -552,43 +555,76 @@ private fun ExpandedIsland(
                 },
     ) {
         AnimatedContent(
-            targetState = showLyrics,
+            targetState = page,
             transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(160)) },
             label = "islandMode",
             modifier = Modifier.fillMaxSize(),
-        ) { lyricsMode ->
-            if (lyricsMode) {
-                LyricsMode(service, song, playback, lines, lookingUp && lyrics == null, topPadding, touch)
-            } else {
-                PlayerMode(
-                    service, song, playback, accent, topPadding, touch, onOpenApp,
-                    onClose = { collapse() },
-                    onVoice = {
-                        collapse()
-                        VoiceSearchController.get(service).startFromIsland()
-                    },
-                )
+        ) { shown ->
+            when (shown) {
+                CardPage.LYRICS ->
+                    SideMode(service, song, playback, topPadding, touch) {
+                        IslandLyrics(
+                            lines = lines,
+                            position = playback.position,
+                            lookingUp = lookingUp && lyrics == null,
+                            modifier = sidePaneModifier(0.46f, topPadding),
+                        )
+                    }
+                CardPage.QUEUE ->
+                    SideMode(service, song, playback, topPadding, touch) {
+                        IslandQueue(service, accent, playback.playing, touch, sidePaneModifier(0.48f, topPadding))
+                    }
+                CardPage.PLAYER ->
+                    PlayerMode(
+                        service, song, playback, accent, topPadding, touch, onOpenApp,
+                        onClose = { collapse() },
+                        onVoice = {
+                            collapse()
+                            VoiceSearchController.get(service).startFromIsland()
+                        },
+                    )
             }
         }
 
-        Box(
-            contentAlignment = Alignment.Center,
-            modifier =
-                Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(top = topPadding, end = 16.dp)
-                    .size(36.dp)
-                    .clip(CircleShape)
-                    .background(Color.White)
-                    .clickable {
-                        touch()
-                        showLyrics = !showLyrics
-                    },
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.align(Alignment.TopEnd).padding(top = topPadding, end = 16.dp),
         ) {
-            Icon(painter = painterResource(R.drawable.lyrics), contentDescription = null, tint = Color.Black, modifier = Modifier.size(20.dp))
+            PageButton(R.drawable.queue_music) {
+                touch()
+                page = if (page == CardPage.QUEUE) CardPage.PLAYER else CardPage.QUEUE
+            }
+            PageButton(R.drawable.lyrics) {
+                touch()
+                page = if (page == CardPage.LYRICS) CardPage.PLAYER else CardPage.LYRICS
+            }
         }
     }
 }
+
+@Composable
+private fun PageButton(
+    icon: Int,
+    onClick: () -> Unit,
+) {
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier.size(36.dp).clip(CircleShape).background(Color.White).clickable(onClick = onClick),
+    ) {
+        Icon(painter = painterResource(icon), contentDescription = null, tint = Color.Black, modifier = Modifier.size(20.dp))
+    }
+}
+
+/** Where the lyrics or the queue sit: the right part of the card, below the page buttons. */
+private fun BoxScope.sidePaneModifier(
+    widthFraction: Float,
+    topPadding: Dp,
+): Modifier =
+    Modifier
+        .align(Alignment.CenterEnd)
+        .fillMaxHeight()
+        .fillMaxWidth(widthFraction)
+        .padding(start = 4.dp, end = 16.dp, top = topPadding + 40.dp, bottom = 14.dp)
 
 @Composable
 private fun PlayerMode(
@@ -608,7 +644,7 @@ private fun PlayerMode(
         verticalArrangement = Arrangement.SpaceBetween,
         modifier = Modifier.fillMaxSize().padding(start = 18.dp, end = 18.dp, top = topPadding, bottom = 14.dp),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(end = 46.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(end = 82.dp)) {
             AsyncImage(
                 model = song.thumbnailUrl,
                 contentDescription = null,
@@ -661,18 +697,17 @@ private fun PlayerMode(
 }
 
 /**
- * Cover, title, seek bar and controls on the left, synced lyrics on the right. Both halves are drawn in
- * perspective, the left one receding to the right and the right one receding to the left, like a curved screen.
+ * Cover, title, seek bar and controls on the left, [side] (lyrics or queue) on the right. Both halves are drawn
+ * in perspective, the left one receding to the right and the right one to the left, like a curved screen.
  */
 @Composable
-private fun LyricsMode(
+private fun SideMode(
     service: MusicService,
     song: MediaMetadata,
     playback: Playback,
-    lines: List<LyricsEntry>,
-    lookingUp: Boolean,
     topPadding: Dp,
     onTouch: () -> Unit,
+    side: @Composable BoxScope.() -> Unit,
 ) {
     Box(modifier = Modifier.fillMaxSize()) {
         Box(
@@ -755,17 +790,7 @@ private fun LyricsMode(
             }
         }
 
-        IslandLyrics(
-            lines = lines,
-            position = playback.position,
-            lookingUp = lookingUp,
-            modifier =
-                Modifier
-                    .align(Alignment.CenterEnd)
-                    .fillMaxHeight()
-                    .fillMaxWidth(0.46f)
-                    .padding(start = 4.dp, end = 16.dp, top = topPadding + 40.dp, bottom = 14.dp),
-        )
+        side()
     }
 }
 
@@ -774,26 +799,13 @@ private fun LyricsMode(
  * other edge is [farHeight] as tall and [farWidth] of the width away. [farRight] picks which edge recedes.
  * Only the drawing is bent, taps still land on the flat layout.
  */
-private fun Modifier.perspectiveTilt(
+internal fun Modifier.perspectiveTilt(
     farRight: Boolean,
     farHeight: Float,
     farWidth: Float,
 ): Modifier =
     drawWithContent {
-        val width = size.width
-        val height = size.height
-        val farInset = height * (1f - farHeight) / 2f
-        val farX = width * farWidth
-        val target =
-            if (farRight) {
-                floatArrayOf(0f, 0f, farX, farInset, farX, height - farInset, 0f, height)
-            } else {
-                floatArrayOf(width - farX, farInset, width, 0f, width, height, width - farX, height - farInset)
-            }
-        val tilt =
-            android.graphics.Matrix().apply {
-                setPolyToPoly(floatArrayOf(0f, 0f, width, 0f, width, height, 0f, height), 0, target, 0, 4)
-            }
+        val tilt = tiltMatrix(size.width, size.height, farRight, farHeight, farWidth)
         drawIntoCanvas { canvas ->
             val native = canvas.nativeCanvas
             native.save()
@@ -802,6 +814,26 @@ private fun Modifier.perspectiveTilt(
             native.restore()
         }
     }
+
+internal fun tiltMatrix(
+    width: Float,
+    height: Float,
+    farRight: Boolean,
+    farHeight: Float,
+    farWidth: Float,
+): android.graphics.Matrix {
+    val farInset = height * (1f - farHeight) / 2f
+    val farX = width * farWidth
+    val target =
+        if (farRight) {
+            floatArrayOf(0f, 0f, farX, farInset, farX, height - farInset, 0f, height)
+        } else {
+            floatArrayOf(width - farX, farInset, width, 0f, width, height, width - farX, height - farInset)
+        }
+    return android.graphics.Matrix().apply {
+        setPolyToPoly(floatArrayOf(0f, 0f, width, 0f, width, height, 0f, height), 0, target, 0, 4)
+    }
+}
 
 @Composable
 private fun SeekRow(
