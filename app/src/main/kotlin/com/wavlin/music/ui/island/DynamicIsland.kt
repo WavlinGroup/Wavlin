@@ -581,6 +581,18 @@ private fun LyricsMode(
                                 brush = Brush.horizontalGradient(0f to Color.Black, 0.45f to Color.Black.copy(alpha = 0.6f), 1f to Color.Transparent),
                                 blendMode = BlendMode.DstIn,
                             )
+                            // The tilt slants the top and bottom edges of the cover, so fade them out instead of
+                            // leaving a hard diagonal line against the card.
+                            drawRect(
+                                brush =
+                                    Brush.verticalGradient(
+                                        0f to Color.Transparent,
+                                        0.18f to Color.Black,
+                                        0.82f to Color.Black,
+                                        1f to Color.Transparent,
+                                    ),
+                                blendMode = BlendMode.DstIn,
+                            )
                         },
             ) {
                 AsyncImage(
