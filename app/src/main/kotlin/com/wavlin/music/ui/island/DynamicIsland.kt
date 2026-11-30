@@ -5,6 +5,20 @@
 
 package com.wavlin.music.ui.island
 
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.Animatable
+import androidx.core.content.ContextCompat
+import android.os.BatteryManager
+import android.content.IntentFilter
+import android.content.Intent
+import android.content.Context
+import android.content.BroadcastReceiver
 import android.os.SystemClock
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
@@ -121,6 +135,8 @@ import timber.log.Timber
 private const val PausedHideMs = 30_000L
 private const val ExpandedIdleMs = 8_000L
 private const val SwipeThreshold = 60f
+private const val ChargingFlashMs = 4_000L
+private val ChargingGreen = Color(0xFF30D158)
 
 /** How opaque the island surface is. 1f is solid black; lower lets the screen behind show through. */
 private const val SurfaceAlpha = 0.86f
@@ -269,6 +285,7 @@ internal fun DynamicIsland(
                     song = song,
                     layout = layout,
                     playing = playback.playing,
+                    progress = if (playback.duration > 0) playback.position.toFloat() / playback.duration else 0f,
                     accent = accent,
                     onExpand = { onExpandedChange(true) },
                     onOpenApp = onOpenApp,
@@ -299,6 +316,7 @@ private fun CompactIsland(
     song: MediaMetadata,
     layout: IslandLayout,
     playing: Boolean,
+    progress: Float,
     accent: Color,
     onExpand: () -> Unit,
     onOpenApp: () -> Unit,
@@ -334,16 +352,114 @@ private fun CompactIsland(
                         dragY += amount.y
                     }
                 }.combinedClickable(onClick = onExpand, onLongClick = onOpenApp)
-                .padding(start = 7.dp, end = 10.dp),
+                .padding(start = 6.dp, end = 9.dp),
     ) {
+        CoverWithProgress(song = song, progress = progress, accent = accent)
+        val charge = rememberChargingFlash()
+        AnimatedContent(
+            targetState = charge,
+            transitionSpec = { (fadeIn(tween(220)) + scaleIn()) togetherWith (fadeOut(tween(160)) + scaleOut()) },
+            contentAlignment = Alignment.CenterEnd,
+            label = "islandTrailing",
+        ) { percent ->
+            if (percent == null) {
+                LevelBars(playing = playing, color = accent, modifier = Modifier.size(width = 20.dp, height = 16.dp))
+            } else {
+                Text(text = "$percent%", color = ChargingGreen, fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+            }
+        }
+    }
+}
+
+/** Round cover inside a ring that fills as the song plays. A new song flips the cover over. */
+@Composable
+private fun CoverWithProgress(
+    song: MediaMetadata,
+    progress: Float,
+    accent: Color,
+) {
+    val filled by animateFloatAsState(progress.coerceIn(0f, 1f), tween(400, easing = LinearEasing), label = "islandRing")
+    val flip = remember { Animatable(0f) }
+    var shownId by remember { mutableStateOf(song.id) }
+    LaunchedEffect(song.id) {
+        if (shownId != song.id) {
+            shownId = song.id
+            flip.snapTo(-180f)
+            flip.animateTo(0f, tween(520))
+        }
+    }
+    Box(contentAlignment = Alignment.Center, modifier = Modifier.size(26.dp)) {
+        Canvas(Modifier.fillMaxSize()) {
+            val stroke = 1.8.dp.toPx()
+            val topLeft = Offset(stroke / 2, stroke / 2)
+            val arc = Size(size.width - stroke, size.height - stroke)
+            drawArc(Color.White.copy(alpha = 0.18f), 0f, 360f, useCenter = false, topLeft = topLeft, size = arc, style = Stroke(stroke))
+            drawArc(
+                color = accent,
+                startAngle = -90f,
+                sweepAngle = 360f * filled,
+                useCenter = false,
+                topLeft = topLeft,
+                size = arc,
+                style = Stroke(width = stroke, cap = StrokeCap.Round),
+            )
+        }
         AsyncImage(
             model = song.thumbnailUrl,
             contentDescription = song.title,
             contentScale = ContentScale.Crop,
-            modifier = Modifier.size(24.dp).clip(CircleShape),
+            modifier =
+                Modifier
+                    .size(20.dp)
+                    // Past the half turn the face would be mirrored, so mirror it back.
+                    .graphicsLayer { rotationY = if (flip.value < -90f) flip.value + 180f else flip.value }
+                    .clip(CircleShape),
         )
-        LevelBars(playing = playing, color = accent, modifier = Modifier.size(width = 20.dp, height = 16.dp))
     }
+}
+
+/** Battery percent for a few seconds after a charger is plugged in, otherwise null. */
+@Composable
+private fun rememberChargingFlash(): Int? {
+    val context = LocalContext.current
+    var percent by remember { mutableStateOf<Int?>(null) }
+    var plugs by remember { mutableIntStateOf(0) }
+    DisposableEffect(context) {
+        var wasPlugged: Boolean? = null
+        val receiver =
+            object : BroadcastReceiver() {
+                override fun onReceive(
+                    received: Context?,
+                    intent: Intent?,
+                ) {
+                    if (intent == null) return
+                    val plugged = intent.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) != 0
+                    val level = intent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
+                    val scale = intent.getIntExtra(BatteryManager.EXTRA_SCALE, 100)
+                    // The first delivery only says how things stand; flash on a change to plugged.
+                    if (plugged && wasPlugged == false && level >= 0 && scale > 0) {
+                        percent = level * 100 / scale
+                        plugs++
+                    }
+                    if (!plugged) percent = null
+                    wasPlugged = plugged
+                }
+            }
+        ContextCompat.registerReceiver(
+            context,
+            receiver,
+            IntentFilter(Intent.ACTION_BATTERY_CHANGED),
+            ContextCompat.RECEIVER_NOT_EXPORTED,
+        )
+        onDispose { context.unregisterReceiver(receiver) }
+    }
+    LaunchedEffect(plugs) {
+        if (plugs > 0) {
+            delay(ChargingFlashMs)
+            percent = null
+        }
+    }
+    return percent
 }
 
 @Composable
