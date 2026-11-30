@@ -39,28 +39,37 @@ import androidx.savedstate.SavedStateRegistryController
 import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import com.wavlin.music.MainActivity
+import com.wavlin.music.core.config.DynamicIslandEarbudsKey
 import com.wavlin.music.core.config.DynamicIslandHideInLandscapeKey
 import com.wavlin.music.core.config.DynamicIslandKey
 import com.wavlin.music.core.util.dataStore
 import com.wavlin.music.playback.MusicService
 import com.wavlin.music.ui.state.VoiceSearchHub
 import com.wavlin.music.ui.state.VoiceSearchState
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import timber.log.Timber
 import kotlin.math.ceil
 import kotlin.math.max
 
 /** Time the island needs to finish its close animation before the window may shrink. */
 private const val CollapseSettleMs = 450L
+
+/** How long the earbuds card stays before it closes by itself. */
+private const val EarbudsShownMs = 5_000L
 
 /** Space kept between the camera cutout and the island edge, sideways. */
 private const val CameraMarginDp = 5
@@ -92,6 +101,9 @@ class DynamicIslandOverlay(
     private var voiceWindowManager: WindowManager? = null
     private var voiceAccessibility: IslandAccessibilityService? = null
     private var voiceLandscape = false
+    private var earbudsJob: Job? = null
+    private var earbuds: Hosted? = null
+    private var earbudsWindowManager: WindowManager? = null
     private var pill: Hosted? = null
     private var card: Hosted? = null
     private var host: WindowManager? = null
@@ -158,6 +170,7 @@ class DynamicIslandOverlay(
                     }
             }
         startVoice()
+        startEarbuds()
     }
 
     fun stop() {
@@ -166,6 +179,9 @@ class DynamicIslandOverlay(
         voiceJob?.cancel()
         voiceJob = null
         hideVoice()
+        earbudsJob?.cancel()
+        earbudsJob = null
+        hideEarbuds()
         VoiceSearchHub.mutableIslandReady.value = false
         hide()
     }
@@ -235,6 +251,82 @@ class DynamicIslandOverlay(
         voiceAccessibility = null
     }
 
+    private fun startEarbuds() {
+        earbudsJob =
+            scope.launch {
+                // A new connection or a disconnect cancels the card that is showing.
+                earbudsConnections(service).collectLatest { name ->
+                    if (name != null) presentEarbuds(name)
+                }
+            }
+    }
+
+    private suspend fun presentEarbuds(name: String) {
+        val preferences = service.dataStore.data.first()
+        if (preferences[DynamicIslandKey] != true || preferences[DynamicIslandEarbudsKey] != true) return
+        val displays = service.getSystemService(Context.DISPLAY_SERVICE) as DisplayManager
+        val landscape = isLandscape(displays)
+        if (landscape && (preferences[DynamicIslandHideInLandscapeKey] ?: true)) return
+        val accessibility = IslandAccessibilityService.instance.value
+        if (accessibility == null && !Settings.canDrawOverlays(service)) return
+        if (voice != null) return
+
+        val context: Context = accessibility ?: service
+        val windowManager = context.getSystemService(Context.WINDOW_SERVICE) as WindowManager
+        val earbudsPlacement = buildPlacement(windowManager, accessibility != null, landscape)
+        val layout = earbudsPlacement.layout
+        val dismissed = CompletableDeferred<Unit>()
+        var open by mutableStateOf(true)
+        val owner = OverlayOwner()
+        val view =
+            ComposeView(context).apply {
+                setViewTreeLifecycleOwner(owner)
+                setViewTreeSavedStateRegistryOwner(owner)
+                setContent {
+                    MaterialTheme(colorScheme = darkColorScheme()) {
+                        EarbudsIsland(layout, name, open) { dismissed.complete(Unit) }
+                    }
+                }
+            }
+        val params = layoutParams(earbudsPlacement, layout.expandedWidth, layout.compactHeight + EarbudsBodyHeight)
+        changeExpanded(false)
+        runCatching { windowManager.addView(view, params) }
+            .onFailure {
+                Timber.w(it, "Earbuds island window could not be added")
+                return
+            }
+        owner.resume()
+        earbuds = Hosted(view, owner)
+        earbudsWindowManager = windowManager
+        // The card is see-through, so the song pill must not sit behind it.
+        setPillVisible(false)
+        try {
+            coroutineScope {
+                val rotation =
+                    launch {
+                        landscapeFlow().first { it != landscape }
+                        dismissed.complete(Unit)
+                    }
+                withTimeoutOrNull(EarbudsShownMs) { dismissed.await() }
+                rotation.cancel()
+            }
+            open = false
+            delay(CollapseSettleMs)
+        } finally {
+            hideEarbuds()
+        }
+    }
+
+    private fun hideEarbuds() {
+        val hosted = earbuds ?: return
+        hosted.owner.destroy()
+        runCatching { earbudsWindowManager?.removeView(hosted.view) }
+        hosted.view.disposeComposition()
+        earbuds = null
+        earbudsWindowManager = null
+        if (card == null) setPillVisible(true)
+    }
+
     private fun landscapeFlow(): Flow<Boolean> =
         callbackFlow {
             val displays = service.getSystemService(Context.DISPLAY_SERVICE) as DisplayManager
@@ -288,6 +380,7 @@ class DynamicIslandOverlay(
                 )
             }
         if (pill == null) hide()
+        if (earbuds != null) setPillVisible(false)
     }
 
     private fun hide() {
@@ -369,7 +462,7 @@ class DynamicIslandOverlay(
     }
 
     private fun setPillVisible(visible: Boolean) {
-        pill?.view?.visibility = if (visible) View.VISIBLE else View.INVISIBLE
+        pill?.view?.visibility = if (visible && earbuds == null) View.VISIBLE else View.INVISIBLE
     }
 
     /** The card closing by its own idle timer comes through here too. */

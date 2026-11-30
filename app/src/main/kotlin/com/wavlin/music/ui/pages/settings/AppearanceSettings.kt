@@ -5,7 +5,12 @@
 
 package com.wavlin.music.ui.pages.settings
 
+import android.Manifest
+import android.content.pm.PackageManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.AlertDialog
+import com.wavlin.music.core.config.DynamicIslandEarbudsKey
 import com.wavlin.music.core.config.DynamicIslandHideInLandscapeKey
 import com.wavlin.music.core.config.DynamicIslandKey
 import com.wavlin.music.ui.island.IslandAccessibilityService
@@ -1118,6 +1123,17 @@ fun AppearanceSettings(
         // The accessibility service can show the island without the overlay permission.
         val islandReady = overlayAllowed || cameraPlacement
         var showOverlayPrompt by rememberSaveable { mutableStateOf(false) }
+        val (earbudsCard, onEarbudsCardChange) = rememberPreference(DynamicIslandEarbudsKey, defaultValue = false)
+        // The card works without the permission; only the battery ring needs it.
+        val bluetoothPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+        val setEarbudsCard: (Boolean) -> Unit = { enabled ->
+            onEarbudsCardChange(enabled)
+            if (enabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+                islandContext.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED
+            ) {
+                bluetoothPermission.launch(Manifest.permission.BLUETOOTH_CONNECT)
+            }
+        }
         val setDynamicIsland: (Boolean) -> Unit = { enabled ->
             onDynamicIslandChange(enabled)
             showOverlayPrompt = enabled && !Settings.canDrawOverlays(islandContext) && !IslandAccessibilityService.isEnabled(islandContext)
@@ -1199,6 +1215,17 @@ fun AppearanceSettings(
                                 Switch(checked = hideInLandscape, onCheckedChange = onHideInLandscapeChange)
                             },
                             onClick = { onHideInLandscapeChange(!hideInLandscape) },
+                        ),
+                    )
+                    add(
+                        Material3SettingsItem(
+                            icon = painterResource(R.drawable.bluetooth),
+                            title = { Text(stringResource(R.string.dynamic_island_earbuds)) },
+                            description = { Text(stringResource(R.string.dynamic_island_earbuds_desc)) },
+                            trailingContent = {
+                                Switch(checked = earbudsCard, onCheckedChange = setEarbudsCard)
+                            },
+                            onClick = { setEarbudsCard(!earbudsCard) },
                         ),
                     )
                     add(

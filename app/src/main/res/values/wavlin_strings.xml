@@ -1282,6 +1282,9 @@
     <string name="dynamic_island_camera_on">On: the island sits around the front camera</string>
     <string name="dynamic_island_hide_landscape">Hide in landscape</string>
     <string name="dynamic_island_hide_landscape_desc">Keep the island away from games and videos</string>
+    <string name="dynamic_island_earbuds">Earbuds card</string>
+    <string name="dynamic_island_earbuds_desc">Show name and battery when Bluetooth earbuds connect</string>
+    <string name="dynamic_island_earbuds_connected">Connected</string>
     <string name="dynamic_island_lyrics_loading">Looking for lyrics…</string>
     <string name="dynamic_island_lyrics_none">No synced lyrics for this song</string>
     <string name="island_accessibility_description">Lets Wavlin draw the now-playing island around the front camera. It does not read your screen and listens to no events.</string>

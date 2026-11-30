@@ -15,6 +15,7 @@ import java.time.ZoneOffset
 
 val DynamicIslandKey = booleanPreferencesKey("dynamicIsland")
 val DynamicIslandHideInLandscapeKey = booleanPreferencesKey("dynamicIslandHideInLandscape")
+val DynamicIslandEarbudsKey = booleanPreferencesKey("dynamicIslandEarbuds")
 val EnableHighRefreshRateKey = booleanPreferencesKey("enableHighRefreshRate")
 val EnableLandscapeScalingKey = booleanPreferencesKey("enableLandscapeScaling")
 val DynamicThemeKey = booleanPreferencesKey("dynamicTheme")
