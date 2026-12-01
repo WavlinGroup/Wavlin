@@ -16,6 +16,7 @@ import android.speech.SpeechRecognizer
 import androidx.core.content.ContextCompat
 import com.wavlin.innertube.YouTube
 import com.wavlin.innertube.models.SongItem
+import com.wavlin.innertube.models.YTItem
 import com.wavlin.innertube.models.filterExplicit
 import com.wavlin.innertube.models.filterVideoSongs
 import com.wavlin.innertube.models.filterYoutubeShorts
@@ -26,7 +27,9 @@ import com.wavlin.music.core.config.HideYoutubeShortsKey
 import com.wavlin.music.core.util.dataStore
 import com.wavlin.music.core.util.get
 import com.wavlin.music.core.util.reportException
+import com.wavlin.music.voice.VoiceCandidate
 import com.wavlin.music.voice.VoiceCommand
+import com.wavlin.music.voice.VoiceMatch
 import com.wavlin.music.voice.VoiceSpeaker
 import com.wavlin.music.voice.VoiceSpeech
 import kotlinx.coroutines.CoroutineScope
@@ -183,18 +186,31 @@ class VoiceSearchController private constructor(
                 val result = YouTube.search(query, YouTube.SearchFilter.FILTER_SONG)
                 ensureActive()
                 result.onFailure { reportException(it) }
-                val items = result.getOrNull()?.items
-                if (items == null) {
+                val firstItems = result.getOrNull()?.items
+                if (firstItems == null) {
                     showFailure(VoiceSearchFailure.Network, query)
                     return@launch
                 }
-                val song =
-                    items
-                        .filterExplicit(hideExplicit)
+                fun List<YTItem>.songs() =
+                    filterExplicit(hideExplicit)
                         .filterVideoSongs(hideVideoSongs)
                         .filterYoutubeShorts(hideYoutubeShorts)
                         .filterIsInstance<SongItem>()
-                        .firstOrNull { !it.isEpisode }
+                        .filter { !it.isEpisode }
+
+                var songs = firstItems.songs()
+                // The first hit is not always the song that was said, so pick the closest match. If nothing
+                // fits, search once more without "by", which can steer the search to the right song.
+                var index = VoiceMatch.bestIndex(query, songs.map { it.toCandidate() })
+                val plain = VoiceMatch.plainQuery(query)
+                if (index < 0 && !plain.equals(query, ignoreCase = true)) {
+                    val retry = YouTube.search(plain, YouTube.SearchFilter.FILTER_SONG)
+                    ensureActive()
+                    val retryItems = retry.getOrNull()?.items?.songs().orEmpty()
+                    songs = (songs + retryItems).distinctBy { it.id }
+                    index = VoiceMatch.bestIndex(query, songs.map { it.toCandidate() })
+                }
+                val song = songs.getOrNull(index) ?: songs.firstOrNull()
                 if (song == null) {
                     showFailure(VoiceSearchFailure.NoResult, query)
                     return@launch
@@ -225,6 +241,8 @@ class VoiceSearchController private constructor(
             }
         speaker.speak(context.getString(line)) {}
     }
+
+    private fun SongItem.toCandidate() = VoiceCandidate(title, artists.map { it.name })
 
     private fun playingText(song: SongItem): String {
         val title = VoiceSpeech.spokenTitle(song.title)
