@@ -68,6 +68,7 @@ import kotlin.math.max
 
 /** Time the island needs to finish its close animation before the window may shrink. */
 private const val CollapseSettleMs = 450L
+private const val PillHandoffMs = 80L
 
 /** How long the earbuds card stays before it closes by itself. */
 private const val EarbudsShownMs = 5_000L
@@ -438,6 +439,8 @@ class DynamicIslandOverlay(
         closeJob = null
         if (card != null) {
             expanded = true
+            // A close that was cut short may have shown the pill under the card already.
+            setPillVisible(false)
             return
         }
         val currentPlacement = placement ?: return
@@ -479,9 +482,11 @@ class DynamicIslandOverlay(
             scope.launch {
                 delay(CollapseSettleMs)
                 if (!expanded) {
+                    // The pill shows under the card first and the card goes a moment later, so no frame is empty.
+                    setPillVisible(true)
+                    delay(PillHandoffMs)
                     removeWindow(card)
                     card = null
-                    setPillVisible(true)
                 }
             }
     }

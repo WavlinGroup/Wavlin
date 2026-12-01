@@ -137,6 +137,10 @@ private const val PausedHideMs = 30_000L
 private const val ExpandedIdleMs = 8_000L
 private const val SwipeThreshold = 60f
 private const val ChargingFlashMs = 4_000L
+
+/** Between these shares of the open height the compact pill and the open card cross-fade. */
+private const val CrossfadeStart = 0.2f
+private const val CrossfadeSpan = 0.2f
 private val ChargingGreen = Color(0xFF30D158)
 
 /** How opaque the island surface is. 1f is solid black; lower lets the screen behind show through. */
@@ -269,10 +273,11 @@ internal fun DynamicIsland(
         } else {
             RoundedCornerShape(corner)
         }
-    val expandedAlpha by transition.animateFloat(
-        transitionSpec = { tween(if (targetState) 260 else 140) },
-        label = "islandAlpha",
-    ) { if (it) 1f else 0f }
+    // The fade follows the size of the surface, not a timer, so the card never empties out while it is
+    // still shrinking, and the pill never pops in before the surface has nearly reached its size.
+    val heightSpan = (layout.expandedHeight - layout.compactHeight).value
+    val growth = if (heightSpan > 0f) ((height - layout.compactHeight).value / heightSpan).coerceIn(0f, 1f) else if (expanded) 1f else 0f
+    val expandedAlpha = ((growth - CrossfadeStart) / CrossfadeSpan).coerceIn(0f, 1f)
 
     // The small floating pill is solid black so the status bar behind it cannot show through. The card and the landscape notch stay see-through.
     val surfaceAlpha = if (layout.notch) SurfaceAlpha else SurfaceAlpha + (1f - SurfaceAlpha) * (1f - expandedAlpha)
