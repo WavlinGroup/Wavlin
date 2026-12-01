@@ -52,10 +52,9 @@ fun TopBarActions(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
                     .size(40.dp)
-                    .border(BorderStroke(2.dp, colors.primary), CircleShape)
-                    .padding(3.dp)
                     .clip(CircleShape)
-                    .background(colors.surfaceContainerHighest)
+                    .background(colors.onSurface.copy(alpha = 0.10f))
+                    .border(BorderStroke(1.dp, colors.onSurface.copy(alpha = 0.12f)), CircleShape)
                     .clickable(onClick = onAccountClick),
             ) {
                 if (accountImageUrl != null) {
@@ -63,7 +62,7 @@ fun TopBarActions(
                         model = accountImageUrl,
                         contentDescription = stringResource(R.string.account),
                         modifier = Modifier
-                            .size(34.dp)
+                            .fillMaxSize()
                             .clip(CircleShape),
                     )
                 } else {

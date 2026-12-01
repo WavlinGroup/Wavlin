@@ -5,6 +5,10 @@
 
 package com.wavlin.music.ui.pages.home
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.draw.clip
+import com.wavlin.music.ui.kit.isChromeDark
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -317,25 +321,21 @@ fun HomeActions(
     modifier: Modifier = Modifier,
 ) {
     Row(
-        horizontalArrangement = Arrangement.spacedBy(WavlinSpace.M),
+        horizontalArrangement = Arrangement.spacedBy(WavlinSpace.S),
         modifier =
             modifier
                 .fillMaxWidth()
-                .padding(horizontal = WavlinSpace.Gutter, vertical = WavlinSpace.S),
+                .padding(horizontal = WavlinSpace.Gutter, vertical = WavlinSpace.M),
     ) {
         HomeAction(
             icon = R.drawable.shuffle,
             label = stringResource(R.string.shuffle),
-            container = MaterialTheme.colorScheme.primary,
-            content = MaterialTheme.colorScheme.onPrimary,
             onClick = onShuffle,
             modifier = Modifier.weight(1f),
         )
         HomeAction(
             icon = R.drawable.mic,
             label = stringResource(R.string.recognize_music),
-            container = MaterialTheme.colorScheme.surfaceContainerHigh,
-            content = MaterialTheme.colorScheme.onSurface,
             onClick = onRecognize,
             modifier = Modifier.weight(1f),
         )
@@ -346,37 +346,34 @@ fun HomeActions(
 private fun HomeAction(
     icon: Int,
     label: String,
-    container: Color,
-    content: Color,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val glass = pageGlassAvailable()
-    // Apple Music style: the button is glass over the moving backdrop; the accent button keeps a strong accent tint.
-    Surface(
-        onClick = onClick,
-        shape = CircleShape,
-        color = if (glass) Color.Transparent else container,
-        contentColor = if (glass) MaterialTheme.colorScheme.onSurface else content,
-        modifier = modifier.height(52.dp).then(if (glass) Modifier.pageGlass(CircleShape, 0.1f) else Modifier),
+    val fill = if (isChromeDark()) Color(0xFF1A1A1A) else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center,
+        modifier =
+            modifier
+                .height(44.dp)
+                .clip(RoundedCornerShape(percent = 50))
+                .background(fill)
+                .clickable(onClick = onClick)
+                .padding(horizontal = WavlinSpace.M),
     ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Center,
-            modifier = Modifier.padding(horizontal = WavlinSpace.M),
-        ) {
-            Icon(
-                painter = painterResource(icon),
-                contentDescription = null,
-                modifier = Modifier.size(20.dp),
-            )
-            Spacer(modifier = Modifier.width(WavlinSpace.S))
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelLarge,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
+        Icon(
+            painter = painterResource(icon),
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.size(18.dp),
+        )
+        Spacer(modifier = Modifier.width(WavlinSpace.S))
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }

@@ -1578,7 +1578,7 @@ fun HomeScreen(
                         ).scrollFxConnection(scrollFx),
                 contentPadding = LocalPlayerAwareWindowInsets.current.asPaddingValues(),
             ) {
-                if (wavlinHome && selectedChip == null) {
+                if (wavlinHome && selectedChip == null && (speedDialItems.isEmpty() || HomeSection.SpeedDial !in homeSections)) {
                     scrollFxItem(scrollFx, key = "home_actions", contentType = "actions") {
                         HomeActions(
                             onShuffle = shuffleAll,
@@ -1810,6 +1810,7 @@ fun HomeScreen(
 
                                 scrollFxItem(scrollFx, key = "speed_dial_list", contentType = "row") {
                                     if (wavlinHome) {
+                                      Column {
                                         val stageItems = remember(items) { items.distinctBy { it.id } }
                                         HomeStage(
                                             items = stageItems,
@@ -1825,6 +1826,13 @@ fun HomeScreen(
                                                 )
                                             },
                                         )
+                                        if (selectedChip == null) {
+                                            HomeActions(
+                                                onShuffle = shuffleAll,
+                                                onRecognize = { navController.navigate("recognition") },
+                                            )
+                                        }
+                                      }
                                     } else {
                                         val targetItemSize = 160.dp
                                         val availableWidth = maxWidth - 32.dp

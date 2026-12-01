@@ -333,6 +333,14 @@ private fun DrawerHeader(
 private fun DrawerGroup(content: @Composable ColumnScope.() -> Unit) {
     val wavlin = LocalWavlinLayout.current
     val shape = RoundedCornerShape(if (wavlin) 20.dp else 24.dp)
+    if (wavlin) {
+        Column(
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp).fillMaxWidth(),
+            content = content,
+        )
+        return
+    }
     Column(
         modifier =
             Modifier
@@ -362,29 +370,31 @@ private fun DrawerItem(
 ) {
     val accent = MaterialTheme.colorScheme.primary
     val wavlin = LocalWavlinLayout.current
+    val cardFill = if (isChromeDark()) Color(0xFF1A1A1A) else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
     Row(
         modifier =
             Modifier
                 .fillMaxWidth()
+                .then(if (wavlin) Modifier.clip(RoundedCornerShape(20.dp)).background(cardFill) else Modifier)
                 .clickable(onClick = onClick)
-                .padding(horizontal = 14.dp, vertical = 10.dp),
+                .padding(horizontal = 14.dp, vertical = if (wavlin) 12.dp else 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Box(
             modifier =
                 Modifier
-                    .size(if (wavlin) 30.dp else 42.dp)
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(if (wavlin) Color.Transparent else accent.copy(alpha = 0.16f)),
+                    .size(if (wavlin) 36.dp else 42.dp)
+                    .clip(if (wavlin) CircleShape else RoundedCornerShape(14.dp))
+                    .background(if (wavlin) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f) else accent.copy(alpha = 0.16f)),
             contentAlignment = Alignment.Center,
         ) {
             BadgedBox(badge = { if (badge) Badge() }) {
                 Icon(
                     painter = painterResource(iconRes),
                     contentDescription = null,
-                    tint = if (wavlin) MaterialTheme.colorScheme.onSurfaceVariant else accent,
-                    modifier = Modifier.size(if (wavlin) 24.dp else 22.dp),
+                    tint = if (wavlin) MaterialTheme.colorScheme.onSurface else accent,
+                    modifier = Modifier.size(if (wavlin) 20.dp else 22.dp),
                 )
             }
         }
