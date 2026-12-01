@@ -2022,11 +2022,6 @@ enum class LyricsPosition {
     RIGHT,
 }
 
-enum class PlayerTextAlignment {
-    SIDED,
-    CENTER,
-}
-
 /** Opens the "Display over other apps" screen; some phones lack the per-app page, so fall back step by step. */
 private fun openOverlayPermission(context: Context) {
     val packageUri = Uri.parse("package:${context.packageName}")

@@ -150,16 +150,6 @@ private fun animateWavlinColorScheme(target: ColorScheme): ColorScheme =
         surfaceContainerLowest = animateThemeColor(target.surfaceContainerLowest),
     )
 
-fun Bitmap.extractThemeColor(): Color {
-    val colorsToPopulation = Palette.from(this)
-        .maximumColorCount(8)
-        .generate()
-        .swatches
-        .associate { it.rgb to it.population }
-    val rankedColors = Score.score(colorsToPopulation)
-    return Color(rankedColors.first())
-}
-
 // Same picker the player gradient uses, so the app theme and the lyrics background always share a colour.
 suspend fun Bitmap.extractPlayerThemeColor(fallbackColor: Int): Color {
     val palette = Palette.from(this)

@@ -305,50 +305,6 @@ fun StageCard(
     }
 }
 
-/** Tall cover card with the title laid over the artwork. */
-@OptIn(ExperimentalFoundationApi::class)
-@Composable
-fun HomePoster(
-    title: String,
-    thumbnailUrl: String?,
-    active: Boolean,
-    onClick: () -> Unit,
-    onLongClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Box(
-        modifier =
-            modifier
-                .width(148.dp)
-                .height(204.dp)
-                .clip(PosterShape)
-                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                .then(
-                    if (active) {
-                        Modifier.border(BorderStroke(2.dp, MaterialTheme.colorScheme.primary), PosterShape)
-                    } else {
-                        Modifier
-                    },
-                ).combinedClickable(onClick = onClick, onLongClick = onLongClick),
-    ) {
-        AsyncImage(
-            model = thumbnailUrl?.resize(544, 544),
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier.fillMaxSize(),
-        )
-        Box(modifier = Modifier.fillMaxSize().background(CoverScrim))
-        Text(
-            text = title,
-            style = MaterialTheme.typography.titleSmall,
-            color = Color.White,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.align(Alignment.BottomStart).padding(WavlinSpace.M),
-        )
-    }
-}
-
 /** Shuffle and song recognition as part of the page, so nothing floats over the content. */
 @Composable
 fun HomeActions(

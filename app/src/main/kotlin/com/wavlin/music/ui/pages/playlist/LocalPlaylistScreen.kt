@@ -1033,49 +1033,6 @@ fun LocalPlaylistScreen(
     }
 }
 
-/**
- * Builds a header gradient brush whose transition into [baseColor] decays to a
- * near-zero rate of change right at the bottom edge, instead of stopping abruptly.
- *
- * A plain `Brush.verticalGradient(colors + baseColor)` interpolates linearly, so the
- * color is still changing at a constant rate on the very last pixel before it meets
- * the flat [baseColor] fill below it (e.g. the controls row). Human vision is very
- * sensitive to that kind of rate-of-change discontinuity - it reads as a visible
- * line (a Mach band) even though the colors on both sides match exactly. Easing the
- * last portion of the gradient out to a ~0 slope removes the discontinuity, so the
- * gradient and the flat fill below it read as one continuous surface.
- */
-private fun easedHeaderGradient(
-    colors: List<Color>,
-    baseColor: Color,
-    fadeStartFraction: Float = 0.65f,
-    fadeSteps: Int = 10,
-): Brush {
-    if (colors.size < 2) return Brush.verticalGradient(listOf(Color.Transparent, Color.Transparent))
-
-    val bodyColors = colors.dropLast(1)
-    val tailStart = bodyColors.last()
-
-    val stops =
-        buildList {
-            bodyColors.forEachIndexed { index, color ->
-                val fraction =
-                    if (bodyColors.size == 1) 0f else (index.toFloat() / (bodyColors.size - 1)) * fadeStartFraction
-                add(fraction to color)
-            }
-            for (step in 1..fadeSteps) {
-                val t = step.toFloat() / fadeSteps
-                // Cubic ease-out: fast at first, slope -> 0 by t = 1 so the color has
-                // essentially stopped changing right where the flat fill takes over.
-                val eased = 1f - (1f - t) * (1f - t) * (1f - t)
-                val fraction = fadeStartFraction + eased * (1f - fadeStartFraction)
-                add(fraction to lerp(tailStart, baseColor, eased))
-            }
-        }
-
-    return Brush.verticalGradient(*stops.toTypedArray())
-}
-
 @Composable
 fun LocalPlaylistHeader(
     playlist: Playlist,
@@ -1863,38 +1820,6 @@ internal fun headerButtonSize(kind: Int): Modifier =
         2 -> Modifier.size(52.dp)
         else -> Modifier.size(width = 80.dp, height = 56.dp)
     }
-
-@Composable
-private fun MetadataChip(
-    icon: Int,
-    text: String,
-    modifier: Modifier = Modifier,
-) {
-    Surface(
-        modifier = modifier,
-        shape = RoundedCornerShape(20.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(
-                painter = painterResource(icon),
-                contentDescription = null,
-                modifier = Modifier.size(16.dp),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Text(
-                text = text,
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-            )
-        }
-    }
-}
 
 fun uriToByteArray(
     context: Context,
