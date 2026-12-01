@@ -241,65 +241,67 @@ fun StageCard(
             Box(modifier = Modifier.fillMaxSize().background(CoverScrim))
         }
 
-        Row(
-            verticalAlignment = Alignment.Bottom,
-            horizontalArrangement = Arrangement.spacedBy(WavlinSpace.M),
+        Column(
+            verticalArrangement = Arrangement.spacedBy(2.dp),
             modifier =
                 Modifier
                     .align(Alignment.BottomStart)
                     .fillMaxWidth()
                     .padding(WavlinSpace.Gutter),
         ) {
-            Column(modifier = Modifier.weight(1f)) {
+            if (active) {
                 Text(
-                    text = title,
-                    style = MaterialTheme.typography.headlineSmall,
-                    color = Color.White,
-                    maxLines = 2,
+                    text = stringResource(R.string.now_playing),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = Color.White.copy(alpha = 0.7f),
+                )
+            }
+            Text(
+                text = title,
+                style = MaterialTheme.typography.headlineSmall,
+                color = Color.White,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            subtitle?.let {
+                Text(
+                    text = it,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = Color.White.copy(alpha = 0.75f),
+                    maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                subtitle?.let {
-                    Text(
-                        text = it,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = Color.White.copy(alpha = 0.75f),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
             }
-            val playIcon = if (active && isPlaying) R.drawable.pause else R.drawable.play
-            if (glassPlay) {
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier =
-                        Modifier
-                            .size(56.dp)
-                            .appleGlass(CircleShape, tintAlpha = 0.1f, backdrop = coverBackdrop, saturation = 1.2f),
-                ) {
-                    Icon(
-                        painter = painterResource(playIcon),
-                        contentDescription = null,
-                        tint = Color.White,
-                        modifier = Modifier.size(28.dp),
-                    )
-                }
-            } else {
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier =
-                        Modifier
-                            .size(56.dp)
-                            .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.primary),
-                ) {
-                    Icon(
-                        painter = painterResource(playIcon),
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onPrimary,
-                        modifier = Modifier.size(28.dp),
-                    )
-                }
+            Spacer(Modifier.height(WavlinSpace.M))
+            val showPause = active && isPlaying
+            val playIcon = if (showPause) R.drawable.pause else R.drawable.play
+            val playLabel = stringResource(if (showPause) R.string.pause else R.string.play)
+            val pill = RoundedCornerShape(percent = 50)
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                modifier =
+                    Modifier
+                        .height(40.dp)
+                        .then(
+                            if (glassPlay) {
+                                Modifier.appleGlass(pill, tintAlpha = 0.1f, backdrop = coverBackdrop, saturation = 1.2f)
+                            } else {
+                                Modifier.clip(pill).background(MaterialTheme.colorScheme.primary)
+                            },
+                        ).padding(horizontal = WavlinSpace.L),
+            ) {
+                Icon(
+                    painter = painterResource(playIcon),
+                    contentDescription = null,
+                    tint = if (glassPlay) Color.White else MaterialTheme.colorScheme.onPrimary,
+                    modifier = Modifier.size(20.dp),
+                )
+                Text(
+                    text = playLabel,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = if (glassPlay) Color.White else MaterialTheme.colorScheme.onPrimary,
+                )
             }
         }
     }

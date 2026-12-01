@@ -91,7 +91,7 @@ fun NavigationTitle(
         ) {
             label?.let { label ->
                 Text(
-                    text = if (wavlinLayout) label.uppercase() else label,
+                    text = label,
                     style = if (wavlinLayout) MaterialTheme.typography.labelMedium else MaterialTheme.typography.labelLarge,
                     color = if (wavlinLayout) MaterialTheme.colorScheme.onSurfaceVariant else Color.Unspecified,
                     overflow = TextOverflow.Ellipsis,
@@ -111,7 +111,7 @@ fun NavigationTitle(
             } else {
                 Text(
                     text = title,
-                    style = if (wavlinLayout) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.titleLarge,
+                    style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
                     color = if (appleMusic || wavlinLayout) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.primary,
                     overflow = TextOverflow.Ellipsis,
@@ -160,10 +160,7 @@ fun NavigationTitle(
             if (wavlinLayout && !pinkLily) {
                 Box(
                     contentAlignment = Alignment.Center,
-                    modifier = Modifier
-                        .size(32.dp)
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+                    modifier = Modifier.size(28.dp),
                 ) { chevron() }
             } else {
                 chevron()
