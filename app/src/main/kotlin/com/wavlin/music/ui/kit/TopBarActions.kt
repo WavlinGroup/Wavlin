@@ -5,6 +5,7 @@
 
 package com.wavlin.music.ui.kit
 
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
