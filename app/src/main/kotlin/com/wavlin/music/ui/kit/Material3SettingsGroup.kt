@@ -5,6 +5,7 @@
 
 package com.wavlin.music.ui.kit
 
+import androidx.compose.foundation.layout.offset
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
@@ -220,6 +221,8 @@ private fun AppleSettingsGroup(
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .staggeredReveal(index)
+                            .press3D(maxTilt = 3f, pressedScale = 0.985f)
                             .clip(RoundedCornerShape(20.dp))
                             .background(rowCardFill),
                     ) {
@@ -417,28 +420,12 @@ fun Material3SettingsTiles(
     val scheme = MaterialTheme.colorScheme
     Column(modifier = modifier.fillMaxWidth()) {
         title?.let {
-            if (apple) {
-                Text(
-                    text = it.uppercase(),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = scheme.onSurfaceVariant,
-                    modifier = Modifier.padding(start = 20.dp, top = 12.dp, bottom = 8.dp),
-                )
-            } else {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.padding(start = 20.dp, top = 20.dp, bottom = 8.dp),
-                ) {
-                    Box(Modifier.size(7.dp).clip(CircleShape).background(scheme.primary))
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        text = it,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = scheme.primary,
-                    )
-                }
-            }
+            Text(
+                text = it,
+                style = MaterialTheme.typography.labelLarge,
+                color = scheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = 20.dp, top = 12.dp, bottom = 8.dp),
+            )
         }
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             items.chunked(2).forEachIndexed { rowIndex, pair ->
@@ -468,28 +455,17 @@ private fun SettingsTile(
     modifier: Modifier = Modifier,
 ) {
     val scheme = MaterialTheme.colorScheme
-    val shape = RoundedCornerShape(if (apple) 24.dp else 28.dp)
+    val shape = RoundedCornerShape(24.dp)
     val interactionSource = remember { MutableInteractionSource() }
-    val pressed by interactionSource.collectIsPressedAsState()
-    val scale by animateFloatAsState(
-        targetValue = if (pressed) 0.96f else 1f,
-        animationSpec = spring(dampingRatio = 0.7f, stiffness = 500f),
-        label = "settingsTileScale",
-    )
-    val (tile, onTile) = when (index % 3) {
-        0 -> scheme.primary to scheme.onPrimary
-        1 -> scheme.tertiary to scheme.onTertiary
-        else -> scheme.secondary to scheme.onSecondary
-    }
     val enabled = item.enabled && item.onClick != null
+    val cardFill = if (isChromeDark()) Color(0xFF1A1A1A) else scheme.surfaceContainerHigh
 
     Box(
         modifier = modifier
-            .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-            }
-            .wavlinPanel(shape, scheme.surfaceContainerHigh.copy(alpha = 0.62f))
+            .staggeredReveal(index)
+            .press3D(maxTilt = 5f, pressedScale = 0.97f)
+            .clip(shape)
+            .background(cardFill)
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,
@@ -497,6 +473,17 @@ private fun SettingsTile(
                 onClick = { item.onClick?.invoke() },
             ),
     ) {
+        item.icon?.let { painter ->
+            Icon(
+                painter = painter,
+                contentDescription = null,
+                tint = scheme.onSurface.copy(alpha = 0.07f),
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .offset(x = 18.dp, y = 14.dp)
+                    .size(104.dp),
+            )
+        }
         Column(
             verticalArrangement = Arrangement.spacedBy(6.dp),
             modifier = Modifier.fillMaxSize().padding(16.dp),
@@ -504,26 +491,16 @@ private fun SettingsTile(
             Box(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
-                    .size(44.dp)
-                    .clip(RoundedCornerShape(if (apple) 12.dp else 15.dp))
-                    .then(
-                        if (apple) {
-                            Modifier.background(tile)
-                        } else {
-                            Modifier.background(
-                                Brush.linearGradient(
-                                    listOf(scheme.primary.copy(alpha = 0.32f), scheme.tertiary.copy(alpha = 0.18f)),
-                                ),
-                            )
-                        },
-                    ),
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .background(scheme.onSurface.copy(alpha = 0.10f)),
             ) {
                 item.icon?.let { painter ->
                     Icon(
                         painter = painter,
                         contentDescription = null,
-                        tint = if (apple) onTile else scheme.primary,
-                        modifier = Modifier.size(24.dp),
+                        tint = scheme.onSurface,
+                        modifier = Modifier.size(22.dp),
                     )
                 }
             }
