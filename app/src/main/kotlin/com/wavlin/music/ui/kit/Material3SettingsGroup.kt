@@ -210,6 +210,24 @@ private fun AppleSettingsGroup(
             )
         }
         val pinkLily = LocalPinkLilyTheme.current
+        val rowCardFill = if (isChromeDark()) Color(0xFF1A1A1A) else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
+        if (wavlinLayout && !pinkLily) {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier.fillMaxWidth().animateContentSize(),
+            ) {
+                items.forEachIndexed { index, item ->
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(20.dp))
+                            .background(rowCardFill),
+                    ) {
+                        SettingsRow(item = item, index = index, apple = true)
+                    }
+                }
+            }
+        } else {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -246,6 +264,7 @@ private fun AppleSettingsGroup(
                 )
             }
         }
+        }
     }
 }
 
@@ -280,7 +299,12 @@ private fun SettingsRow(
             Spacer(Modifier.width(if (apple) 12.dp else 16.dp))
         } else if (item.icon != null) {
             val tileModifier =
-                if (apple) {
+                if (apple && wavlinLayout) {
+                    Modifier
+                        .size(36.dp)
+                        .clip(CircleShape)
+                        .background(if (item.enabled) scheme.onSurface.copy(alpha = 0.10f) else disabledColor.copy(alpha = 0.2f))
+                } else if (apple) {
                     Modifier
                         .size(30.dp)
                         .clip(RoundedCornerShape(7.dp))
@@ -313,7 +337,7 @@ private fun SettingsRow(
                 }
             val iconTint =
                 when {
-                    apple && wavlinLayout && item.enabled -> themeOnTile
+                    apple && wavlinLayout && item.enabled -> scheme.onSurface
                     apple -> Color.White
                     !item.enabled -> disabledColor
                     else -> MaterialTheme.colorScheme.primary

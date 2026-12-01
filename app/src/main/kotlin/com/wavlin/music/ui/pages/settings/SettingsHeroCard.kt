@@ -5,6 +5,8 @@
 
 package com.wavlin.music.ui.pages.settings
 
+import androidx.compose.ui.graphics.Color
+import com.wavlin.music.ui.kit.isChromeDark
 import com.wavlin.music.ui.kit.wavlinPanel
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -48,6 +50,42 @@ fun SettingsHeroCard(
     val shape = RoundedCornerShape(if (wavlin) 20.dp else if (appleMusic) 18.dp else 28.dp)
     val fg = if (wavlin) colors.onSurface else colors.onPrimaryContainer
     val iconTint = if (wavlin) colors.primary else colors.onPrimaryContainer
+    if (wavlin) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = modifier
+                .fillMaxWidth()
+                .padding(vertical = 4.dp)
+                .clip(shape)
+                .background(if (isChromeDark()) Color(0xFF1A1A1A) else colors.onSurface.copy(alpha = 0.08f))
+                .clickable(onClick = onClick)
+                .padding(20.dp),
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = stringResource(R.string.app_name),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = colors.onSurfaceVariant,
+                )
+                Text(
+                    text = BuildConfig.VERSION_NAME,
+                    style = MaterialTheme.typography.headlineLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = colors.onSurface,
+                )
+            }
+            Text(
+                text = stringResource(R.string.about),
+                style = MaterialTheme.typography.labelLarge,
+                color = colors.onSurface,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(percent = 50))
+                    .background(colors.onSurface.copy(alpha = 0.12f))
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+            )
+        }
+        return
+    }
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier
