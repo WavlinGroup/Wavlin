@@ -5,6 +5,12 @@
 
 package com.wavlin.music.ui.kit
 
+import android.os.SystemClock
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
+import kotlin.math.min
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animate
@@ -47,6 +53,11 @@ private const val SpreadFactor = 0.12f
 private const val EnterOffsetDp = 40
 private const val EnterScaleFrom = 0.94f
 private const val EnterAlphaFrom = 0.3f
+private const val RevealBurstWindowMs = 120L
+private const val RevealBurstStepMs = 60
+private const val RevealBurstMaxSteps = 6
+private const val RevealMs = 520
+private val RevealEasing = CubicBezierEasing(0.2f, 0f, 0f, 1f)
 
 /**
  * Smoothed vertical scroll velocity of a list in px per scroll event. Positive means the list is
@@ -89,17 +100,38 @@ class ScrollFxState(
     fun velocityWithoutObserving(): Float = Snapshot.withoutReadObservation { velocity }
 }
 
+/**
+ * Keys of the items that already played their first reveal. Kept across a return to the screen, so
+ * coming back to a list never replays the whole page landing again.
+ */
 @Stable
 class ScrollFx(
     val state: ScrollFxState,
     val listState: LazyListState,
-)
+    val revealed: MutableSet<String> = HashSet(),
+) {
+    private var burstStartedAt = 0L
+    private var burstCount = 0
+
+    /** Items that appear in the same instant take turns instead of all moving at once. */
+    fun nextRevealDelayMs(): Int {
+        val now = SystemClock.uptimeMillis()
+        if (now - burstStartedAt > RevealBurstWindowMs) {
+            burstStartedAt = now
+            burstCount = 0
+        }
+        return min(burstCount++, RevealBurstMaxSteps) * RevealBurstStepMs
+    }
+}
 
 @Composable
 fun rememberScrollFx(listState: LazyListState): ScrollFx? {
     val reduce = LocalReduceGlass.current
     val scope = rememberCoroutineScope()
-    val fx = remember(listState) { ScrollFx(ScrollFxState(scope), listState) }
+    val revealed = rememberSaveable(
+        saver = Saver<HashSet<String>, ArrayList<String>>(save = { ArrayList(it) }, restore = { HashSet(it) }),
+    ) { HashSet<String>() }
+    val fx = remember(listState, revealed) { ScrollFx(ScrollFxState(scope), listState, revealed) }
     return if (reduce) null else fx
 }
 
@@ -120,13 +152,14 @@ fun LazyListScope.scrollFxItem(
 ) {
     item(key = key, contentType = contentType) {
         val itemScope = this
-        ScrollFxItem(fx) { itemScope.content() }
+        ScrollFxItem(fx, key?.toString()) { itemScope.content() }
     }
 }
 
 @Composable
 private fun ScrollFxItem(
     fx: ScrollFx?,
+    revealKey: String?,
     content: @Composable () -> Unit,
 ) {
     if (fx == null) {
@@ -136,7 +169,11 @@ private fun ScrollFxItem(
     val enterOffsetPx = with(LocalDensity.current) { EnterOffsetDp.dp.toPx() }
     val entryVelocity = remember { fx.state.velocityWithoutObserving() }
     val enterFrom = if (entryVelocity >= 0f) 1f else -1f
-    val progress = remember { Animatable(if (abs(entryVelocity) > MovingThresholdPx) 0f else 1f) }
+    val enteringByScroll = abs(entryVelocity) > MovingThresholdPx
+    val firstTime = remember { revealKey == null || fx.revealed.add(revealKey) }
+    val cascadeDelay = remember { if (!enteringByScroll && firstTime) fx.nextRevealDelayMs() else -1 }
+    val alphaFrom = if (cascadeDelay >= 0) 0f else EnterAlphaFrom
+    val progress = remember { Animatable(if (enteringByScroll || cascadeDelay >= 0) 0f else 1f) }
     // Plain array, not state: written on every placement while scrolling and read only in the
     // graphics layer below, so tracking the item's position never invalidates anything itself.
     val geometry = remember { floatArrayOf(0f, 0f, 0f) }
@@ -144,7 +181,11 @@ private fun ScrollFxItem(
 
     LaunchedEffect(placed) {
         if (placed && progress.value < 1f) {
-            progress.animateTo(1f, spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMediumLow))
+            if (cascadeDelay >= 0) {
+                progress.animateTo(1f, tween(RevealMs, delayMillis = cascadeDelay, easing = RevealEasing))
+            } else {
+                progress.animateTo(1f, spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMediumLow))
+            }
         }
     }
 
@@ -161,7 +202,7 @@ private fun ScrollFxItem(
                     val scale = EnterScaleFrom + (1f - EnterScaleFrom) * enter
                     scaleX = scale
                     scaleY = scale
-                    alpha = EnterAlphaFrom + (1f - EnterAlphaFrom) * enter
+                    alpha = alphaFrom + (1f - alphaFrom) * enter
                     compositingStrategy = CompositingStrategy.ModulateAlpha
                 }.onGloballyPositioned { coordinates ->
                     geometry[0] = coordinates.positionInParent().y
