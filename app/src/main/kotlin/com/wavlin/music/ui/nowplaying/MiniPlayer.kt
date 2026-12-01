@@ -7,6 +7,8 @@
 
 package com.wavlin.music.ui.nowplaying
 
+import androidx.compose.animation.animateColorAsState
+import com.wavlin.music.ui.style.ringAccent
 import com.wavlin.music.ui.kit.chromeGlass
 import com.wavlin.music.ui.kit.isChromeDark
 import com.wavlin.music.ui.kit.pinkGlass
@@ -318,6 +320,37 @@ private fun NewMiniPlayer(
     val primaryColor = if (forceLightColors) Color.White else MaterialTheme.colorScheme.primary
     val outlineColor = if (forceLightColors) Color.White else MaterialTheme.colorScheme.outline
     val onSurfaceColor = if (forceLightColors) Color.White else MaterialTheme.colorScheme.onSurface
+
+    // The progress ring follows the cover of the playing song itself, so it keeps syncing whatever the theme is doing.
+    var ringAccent by remember { mutableStateOf<Color?>(null) }
+    LaunchedEffect(mediaMetadata?.id) {
+        val url = mediaMetadata?.thumbnailUrl
+        ringAccent =
+            if (url == null) {
+                null
+            } else {
+                withContext(Dispatchers.IO) {
+                    val request = ImageRequest.Builder(context)
+                        .data(url)
+                        .size(100, 100)
+                        .allowHardware(false)
+                        .build()
+                    val bitmap = runCatching { context.imageLoader.execute(request) }.getOrNull()?.image?.toBitmap()
+                    bitmap?.let {
+                        Palette.from(it)
+                            .maximumColorCount(8)
+                            .resizeBitmapArea(100 * 100)
+                            .generate()
+                            .ringAccent(onDarkSurface = useDarkTheme || forceLightColors)
+                    }
+                }
+            }
+    }
+    val ringColor by animateColorAsState(
+        targetValue = if (forceLightColors) primaryColor else (ringAccent ?: primaryColor),
+        animationSpec = tween(500),
+        label = "miniRingColor",
+    )
     val errorColor = if (forceLightColors) Color(0xFFFF6B6B) else MaterialTheme.colorScheme.error
 
     Box(
@@ -497,6 +530,7 @@ private fun NewMiniPlayer(
                     playerConnection = playerConnection,
                     mediaMetadata = mediaMetadata,
                     primaryColor = primaryColor,
+                    ringColor = ringColor,
                     outlineColor = outlineColor,
                     listenTogetherManager = listenTogetherManager,
                 )
@@ -604,6 +638,7 @@ private fun NewMiniPlayerPlayButton(
     playerConnection: PlayerConnection,
     mediaMetadata: MediaMetadata?,
     primaryColor: Color,
+    ringColor: Color,
     outlineColor: Color,
     listenTogetherManager: ListenTogetherManager?,
 ) {
@@ -662,7 +697,7 @@ private fun NewMiniPlayerPlayButton(
                     )
                     // Draw progress
                     drawArc(
-                        color = primaryColor,
+                        color = ringColor,
                         startAngle = startAngle,
                         sweepAngle = sweepAngle,
                         useCenter = false,

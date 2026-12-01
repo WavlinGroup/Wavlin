@@ -497,7 +497,6 @@ fun SearchScreen(
 
     val onSearchFromSuggestion: (String) -> Unit = { searchQuery -> handleSearch(searchQuery) }
 
-    val ambientBackdrop = com.wavlin.music.ui.kit.LocalAmbientBackdrop.current
     Scaffold(
         topBar = {
             TopAppBar(
@@ -650,7 +649,7 @@ fun SearchScreen(
                         containerColor =
                             if (pureBlack) {
                                 Color.Black
-                            } else if (pinkLily || ambientBackdrop) {
+                            } else if (pinkLily) {
                                 Color.Transparent
                             } else if (com.wavlin.music.ui.style.LocalWavlinLayout.current) {
                                 MaterialTheme.colorScheme.background
@@ -663,7 +662,7 @@ fun SearchScreen(
         containerColor =
             if (pureBlack) {
                 Color.Black
-            } else if (pinkLily || ambientBackdrop) {
+            } else if (pinkLily) {
                 Color.Transparent
             } else {
                 MaterialTheme.colorScheme.background

@@ -146,7 +146,7 @@ fun ThemeScreen(
     Column(modifier = Modifier.fillMaxSize()) {
         val pinkBar = LocalPinkLilyTheme.current
         val barBackground =
-            if (pinkBar || com.wavlin.music.ui.kit.LocalAmbientBackdrop.current) Color.Transparent else MaterialTheme.colorScheme.surface
+            if (pinkBar) Color.Transparent else MaterialTheme.colorScheme.surface
         TopAppBar(
             modifier = Modifier.background(barBackground),
             colors = androidx.compose.material3.TopAppBarDefaults.topAppBarColors(

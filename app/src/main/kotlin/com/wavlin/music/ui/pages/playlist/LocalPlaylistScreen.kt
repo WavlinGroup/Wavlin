@@ -1467,7 +1467,7 @@ fun LocalPlaylistHeader(
                 }
             }
 
-            if (!LocalPinkLilyTheme.current && !com.wavlin.music.ui.kit.LocalAmbientBackdrop.current) {
+            if (!LocalPinkLilyTheme.current) {
             // Fade the cover into the page so the title stays readable
             Box(
                 modifier =

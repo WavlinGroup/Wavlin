@@ -558,7 +558,7 @@ fun AboutScreen(
     val pinkBar = LocalPinkLilyTheme.current
     TopAppBar(
         modifier = Modifier.background(
-            if (pinkBar || com.wavlin.music.ui.kit.LocalAmbientBackdrop.current) Color.Transparent else MaterialTheme.colorScheme.surface,
+            if (pinkBar) Color.Transparent else MaterialTheme.colorScheme.surface,
         ),
         colors = androidx.compose.material3.TopAppBarDefaults.topAppBarColors(
             containerColor = Color.Transparent,

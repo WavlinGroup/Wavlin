@@ -24,38 +24,20 @@ import com.wavlin.music.ui.style.LocalWavlinLayout
 import com.kyant.backdrop.backdrops.LayerBackdrop
 
 /**
- * The moving dynamic backdrop recorded as a layer, so glass inside pages can refract it. Pages are not allowed to sample
- * themselves, but the backdrop sits beside them. Null unless Apple Music style and the dynamic backdrop are both on.
- */
-val LocalAmbientLayer = staticCompositionLocalOf<LayerBackdrop?> { null }
-
-/**
  * Page content (cards, rows, buttons, settings groups) stays flat, like Mochy Music. Liquid glass is kept for the dock, the
  * mini player, menus and dialogs, so the pages stay calm and the chrome stands out. [pageGlass] does nothing while this is false.
  */
 @Composable
 fun pageGlassAvailable(): Boolean = false
 
-/**
- * Liquid glass for cards and buttons inside pages (Apple Music style). It bends the moving backdrop behind it. Without
- * the layer this leaves the modifier unchanged, so callers keep their own flat look as the fallback.
- */
+/** Liquid glass for cards and buttons inside pages. Page content stays flat, so this leaves the modifier unchanged. */
 @Composable
+@Suppress("UNUSED_PARAMETER")
 fun Modifier.pageGlass(
     shape: Shape,
     tintAlpha: Float = 0.12f,
     lens: Boolean = true,
-): Modifier {
-    val layer = LocalAmbientLayer.current
-    if (!pageGlassAvailable() || layer == null) return this
-    // The tint is left to appleGlass so page glass is exactly as clear as the mini player; [tintAlpha] only darkens further.
-    return appleGlass(
-        shape = shape,
-        tintAlpha = if (tintAlpha > 0.22f) tintAlpha else null,
-        backdrop = layer,
-        lensEnabled = lens && LocalLensEnabled.current,
-    )
-}
+): Modifier = this
 
 /**
  * One card surface for every page in the Wavlin layout. Apple Music style with a backdrop: liquid glass. Otherwise a tonal
@@ -92,21 +74,6 @@ fun WavlinSurface(
     }
 }
 
-/**
- * An opaque page background for a layer that sits on top of other content, such as the search suggestions over the results.
- * With the page backdrop on, it paints the page colour and then draws the backdrop layer itself at the same position, so it
- * is pixel for pixel the same as the page and the top bar beside it. Without the backdrop it is the plain page colour.
- */
+/** An opaque page background for a layer that sits on top of other content, such as the search suggestions over the results. */
 @Composable
-fun Modifier.opaquePageFill(base: Color): Modifier {
-    val layer = LocalAmbientLayer.current
-    val withBase = this.background(base)
-    if (layer == null || !LocalAmbientBackdrop.current) return withBase
-    return withBase.drawBackdrop(
-        backdrop = layer,
-        shape = { RectangleShape },
-        effects = {},
-        onDrawBackdrop = { drawBackdrop -> drawBackdrop() },
-        onDrawSurface = {},
-    )
-}
+fun Modifier.opaquePageFill(base: Color): Modifier = this.background(base)

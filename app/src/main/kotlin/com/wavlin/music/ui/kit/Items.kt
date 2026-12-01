@@ -312,28 +312,14 @@ inline fun ListItem(
         isSelected == true -> MaterialTheme.colorScheme.inversePrimary.copy(alpha = 0.4f)
         else -> null
     }
-    // Over the moving backdrop each row becomes a soft glass card, so text stays readable on any colour.
-    val glassRow = wavlinLayout && LocalAmbientBackdrop.current
-    val frostOnSurface = MaterialTheme.colorScheme.onSurface
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier
             .height(ListItemHeight)
-            .padding(horizontal = if (wavlinLayout) 12.dp else 8.dp, vertical = if (glassRow) 2.dp else 0.dp)
+            .padding(horizontal = if (wavlinLayout) 12.dp else 8.dp)
             .then(
                 if (highlight != null) {
                     Modifier.clip(rowShape).background(highlight)
-                } else if (glassRow) {
-                    // Frosted row: a neutral, top-lit tint and a hairline rim. It samples nothing, so it scrolls cheaply and
-                    // never takes on the backdrop colour; the real glass stays on the dock, mini player and buttons.
-                    Modifier
-                        .clip(rowShape)
-                        .background(Brush.verticalGradient(listOf(frostOnSurface.copy(alpha = 0.10f), frostOnSurface.copy(alpha = 0.05f))))
-                        .border(
-                            0.5.dp,
-                            Brush.verticalGradient(listOf(frostOnSurface.copy(alpha = 0.16f), frostOnSurface.copy(alpha = 0.03f))),
-                            rowShape,
-                        )
                 } else {
                     Modifier
                 }

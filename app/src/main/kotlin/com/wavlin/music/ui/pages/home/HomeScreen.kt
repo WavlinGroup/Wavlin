@@ -1523,7 +1523,6 @@ fun HomeScreen(
 
             val scrollFx = rememberScrollFx(lazylistState)
 
-            val ambientBackdrop = com.wavlin.music.ui.kit.LocalAmbientBackdrop.current
             val homeWashColor = MaterialTheme.colorScheme.primary
             val homeWashHeight = with(LocalDensity.current) { 520.dp.toPx() }
             // Content scrolls under a transparent top bar, so a fade of the page colour keeps the title and status bar readable.
@@ -1536,7 +1535,7 @@ fun HomeScreen(
                 modifier =
                     Modifier
                         .then(
-                            if (wavlinHome && !ambientBackdrop) {
+                            if (wavlinHome) {
                                 // One soft wash of the theme color behind the top bar and hero; it stays put while the list scrolls.
                                 Modifier.drawBehind {
                                     drawRect(
