@@ -39,6 +39,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import com.wavlin.music.ui.pages.discover.MoodCard
+import com.wavlin.music.ui.pages.discover.moodDetailRoute
+import com.wavlin.music.ui.pages.discover.moodGradientFor
+import com.wavlin.music.ui.state.MoodAndGenresViewModel
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -453,6 +458,56 @@ fun OnlineSearchScreen(
                             accent = androidx.compose.ui.graphics.lerp(MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.tertiary, 0.5f),
                             modifier = Modifier.weight(1f),
                         )
+                    }
+                }
+            }
+
+            item(key = "search_moods") {
+                val moodViewModel: MoodAndGenresViewModel = hiltViewModel()
+                val moodList by moodViewModel.moodAndGenres.collectAsStateWithLifecycle()
+                val moodArtwork by moodViewModel.artwork.collectAsStateWithLifecycle()
+                val moods =
+                    remember(moodList) {
+                        moodList
+                            ?.flatMap { it.items }
+                            ?.distinctBy { MoodAndGenresViewModel.artworkKey(it) }
+                            ?.take(8)
+                    }
+                if (!moods.isNullOrEmpty()) {
+                    Column(
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 8.dp)
+                                .animateItem(),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.mood_and_genres),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(bottom = 10.dp),
+                        )
+                        moods.chunked(2).forEach { pair ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                pair.forEach { mood ->
+                                    MoodCard(
+                                        title = mood.title,
+                                        imageUrl = moodArtwork[MoodAndGenresViewModel.artworkKey(mood)],
+                                        gradientColors = remember(mood.stripeColor) { moodGradientFor(mood.stripeColor) },
+                                        onClick = {
+                                            onDismiss()
+                                            navController.navigate(moodDetailRoute(mood))
+                                        },
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                }
+                                if (pair.size < 2) Spacer(modifier = Modifier.weight(1f))
+                            }
+                        }
                     }
                 }
             }

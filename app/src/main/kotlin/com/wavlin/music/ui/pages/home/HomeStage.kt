@@ -69,6 +69,9 @@ import com.wavlin.music.ui.support.resize
 import kotlin.math.absoluteValue
 
 val StageShape = RoundedCornerShape(30.dp)
+
+/** Home hero pages run flush to the left screen edge, so only the right corners are rounded. */
+private val StageBleedShape = RoundedCornerShape(topStart = 0.dp, bottomStart = 0.dp, topEnd = 30.dp, bottomEnd = 30.dp)
 private val PosterShape = RoundedCornerShape(22.dp)
 
 private val CoverScrim =
@@ -157,15 +160,15 @@ private fun <T> StagePager(
     modifier: Modifier = Modifier,
 ) {
     BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
-        val cardWidth = min(maxWidth - 64.dp, 380.dp)
-        val cardHeight = cardWidth * 1.08f
+        val cardWidth = maxWidth - 36.dp
+        val cardHeight = cardWidth * 1.12f
         val pagerState = rememberPagerState(pageCount = { items.size + if (lastPage != null) 1 else 0 })
 
         HorizontalPager(
             state = pagerState,
             pageSize = PageSize.Fixed(cardWidth),
-            pageSpacing = WavlinSpace.M,
-            contentPadding = PaddingValues(horizontal = WavlinSpace.Gutter),
+            pageSpacing = WavlinSpace.S,
+            contentPadding = PaddingValues(0.dp),
             modifier = Modifier.fillMaxWidth().height(cardHeight),
         ) { page ->
             val settle =
@@ -180,7 +183,7 @@ private fun <T> StagePager(
                         scaleX = 1f - 0.04f * distance
                         alpha = 1f - 0.3f * distance
                         compositingStrategy = CompositingStrategy.ModulateAlpha
-                    }.clip(StageShape)
+                    }.clip(StageBleedShape)
 
             val item = items.getOrNull(page)
             if (item == null) {
