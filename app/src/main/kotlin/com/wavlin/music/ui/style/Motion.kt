@@ -29,13 +29,8 @@ object WavlinMotion {
     /** Things that follow a finger or settle after a drag (sheets, dock, pill). */
     fun <T> settleSpring() = spring<T>(dampingRatio = 0.82f, stiffness = Spring.StiffnessMediumLow)
 
-    /** Shared-element style moves such as mini player to full player. */
-    fun <T> expandSpring() = spring<T>(dampingRatio = 0.88f, stiffness = 380f)
-
     fun <T> screenEnter() = tween<T>(ScreenEnterMs, easing = EmphasizedDecelerate)
     fun <T> screenExit() = tween<T>(ScreenExitMs, easing = EmphasizedAccelerate)
     fun <T> contentSwap() = tween<T>(ContentSwapMs, easing = Standard)
 
-    fun intOffsetSettle() = settleSpring<IntOffset>()
-    fun intSizeSettle() = settleSpring<IntSize>()
 }

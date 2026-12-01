@@ -42,9 +42,6 @@ import kotlinx.coroutines.launch
 /** Near-black base of the floating chrome. */
 val ChromeTint = Color(0xFF131313)
 
-/** Soft white wash behind the lit dock tab and under pressed mini player buttons. */
-val ChromeHighlightColor = Color.White.copy(alpha = 0.10f)
-
 private const val ChromeTintAlpha = 0.78f
 private const val ChromeHairlineWidthPx = 2f
 private val ChromeHairlineColor = Color.White.copy(alpha = 0.05f)

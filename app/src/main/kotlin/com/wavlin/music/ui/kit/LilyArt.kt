@@ -102,18 +102,6 @@ fun LilySlicedBackground(
     }
 }
 
-/** Modifier version of [LilySlicedBackground]: draws the sliced art behind the content. */
-@Composable
-fun Modifier.lilySliced(
-    @DrawableRes res: Int,
-    leftCapPx: Int,
-    rightCapPx: Int,
-    alpha: Float = 1f,
-): Modifier {
-    val img = ImageBitmap.imageResource(res)
-    return this.drawBehind { drawLilySliced(img, leftCapPx, rightCapPx, alpha) }
-}
-
 /** Secret Pink chip: a pale lily pill when idle, a deeper pill with a lily when selected. */
 @Composable
 fun LilyChip(

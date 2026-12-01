@@ -24,7 +24,6 @@ val LocalWavlinLayout = staticCompositionLocalOf { false }
 
 /** 4 dp grid. Screens use these instead of loose numbers so spacing stays consistent. */
 object WavlinSpace {
-    val Hair = 2.dp
     val XS = 4.dp
     val S = 8.dp
     val M = 12.dp

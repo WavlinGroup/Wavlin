@@ -72,7 +72,6 @@ val StageShape = RoundedCornerShape(30.dp)
 
 /** Home hero pages run flush to the left screen edge, so only the right corners are rounded. */
 private val StageBleedShape = RoundedCornerShape(topStart = 0.dp, bottomStart = 0.dp, topEnd = 30.dp, bottomEnd = 30.dp)
-private val PosterShape = RoundedCornerShape(22.dp)
 
 private val CoverScrim =
     Brush.verticalGradient(
