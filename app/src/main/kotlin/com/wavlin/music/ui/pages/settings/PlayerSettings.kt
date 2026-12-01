@@ -5,6 +5,8 @@
 
 package com.wavlin.music.ui.pages.settings
 
+import com.wavlin.music.ui.kit.CrossfadePreviewCard
+import com.wavlin.music.ui.kit.LoudnessPreviewCard
 import com.wavlin.music.ui.kit.pinkTopBarColors
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -298,6 +300,14 @@ fun PlayerSettings(
                 )
             )
         )
+
+        CrossfadePreviewCard(enabled = crossfadeEnabled, seconds = crossfadeDuration)
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        LoudnessPreviewCard(enabled = audioNormalization, level = loudnessLevel)
+
+        Spacer(modifier = Modifier.height(12.dp))
 
         Material3SettingsGroup(
             title = stringResource(R.string.player),
