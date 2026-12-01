@@ -94,6 +94,8 @@ data class Material3SettingsItem(
     val enabled: Boolean = true,
     val onClick: (() -> Unit)? = null,
     val art: SettingsArt? = null,
+    /** Set on rows a search result can point at; see [settingsHighlight]. */
+    val highlightKey: String? = null,
 )
 
 
@@ -290,6 +292,7 @@ private fun SettingsRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .settingsHighlight(item.highlightKey)
             .heightIn(min = if (apple) 52.dp else 64.dp)
             .clickable(
                 enabled = item.enabled && item.onClick != null,

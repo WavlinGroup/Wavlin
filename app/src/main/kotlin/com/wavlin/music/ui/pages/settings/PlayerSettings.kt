@@ -5,6 +5,8 @@
 
 package com.wavlin.music.ui.pages.settings
 
+import com.wavlin.music.ui.kit.SettingsScaffold
+import com.wavlin.music.ui.kit.settingsKey
 import com.wavlin.music.ui.kit.CrossfadePreviewCard
 import com.wavlin.music.ui.kit.LoudnessPreviewCard
 import com.wavlin.music.ui.kit.pinkTopBarColors
@@ -283,23 +285,11 @@ fun PlayerSettings(
         )
     }
 
-    Column(
-        Modifier
-            .windowInsetsPadding(
-                LocalPlayerAwareWindowInsets.current.only(
-                    WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom
-                )
-            )
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp)
+    SettingsScaffold(
+        title = stringResource(R.string.player_and_audio),
+        onBack = navController::navigateUp,
+        onBackLongClick = navController::backToMain,
     ) {
-        Spacer(
-            Modifier.windowInsetsPadding(
-                LocalPlayerAwareWindowInsets.current.only(
-                    WindowInsetsSides.Top
-                )
-            )
-        )
 
         CrossfadePreviewCard(enabled = crossfadeEnabled, seconds = crossfadeDuration)
 
@@ -314,6 +304,7 @@ fun PlayerSettings(
             items = buildList {
                 add(Material3SettingsItem(
                     icon = painterResource(R.drawable.graphic_eq),
+                    highlightKey = settingsKey(R.string.audio_quality),
                     title = { Text(stringResource(R.string.audio_quality)) },
                     description = {
                         Text(
@@ -350,6 +341,7 @@ fun PlayerSettings(
                 ))
                 add(Material3SettingsItem(
                     icon = painterResource(R.drawable.linear_scale),
+                    highlightKey = settingsKey(R.string.crossfade),
                     title = { Text(stringResource(R.string.crossfade)) },
                     description = { Text(stringResource(R.string.crossfade_desc)) },
                     trailingContent = {
@@ -372,6 +364,7 @@ fun PlayerSettings(
                 if (crossfadeEnabled) {
                     add(Material3SettingsItem(
                         icon = painterResource(R.drawable.timer),
+                        highlightKey = settingsKey(R.string.crossfade_duration),
                         title = { Text(stringResource(R.string.crossfade_duration)) },
                         description = {
                             Column {
@@ -387,6 +380,7 @@ fun PlayerSettings(
                     ))
                     add(Material3SettingsItem(
                         icon = painterResource(R.drawable.album),
+                        highlightKey = settingsKey(R.string.crossfade_gapless),
                         title = { Text(stringResource(R.string.crossfade_gapless)) },
                         description = { Text(stringResource(R.string.crossfade_gapless_desc)) },
                         trailingContent = {
@@ -409,6 +403,7 @@ fun PlayerSettings(
                 }
                 add(Material3SettingsItem(
                     icon = painterResource(R.drawable.history),
+                    highlightKey = settingsKey(R.string.history_duration),
                     title = { Text(stringResource(R.string.history_duration)) },
                     description = {
                         Column {
@@ -423,6 +418,7 @@ fun PlayerSettings(
                 ))
                 add(Material3SettingsItem(
                     icon = painterResource(R.drawable.fast_forward),
+                    highlightKey = settingsKey(R.string.skip_silence),
                     title = { Text(stringResource(R.string.skip_silence)) },
                     description = { Text(stringResource(R.string.skip_silence_desc)) },
                     trailingContent = {
@@ -444,6 +440,7 @@ fun PlayerSettings(
                 ))
                 add(Material3SettingsItem(
                     icon = painterResource(R.drawable.skip_next),
+                    highlightKey = settingsKey(R.string.double_tap_to_skip_next),
                     title = { Text(stringResource(R.string.double_tap_to_skip_next)) },
                     description = { Text(stringResource(R.string.double_tap_to_skip_next_desc)) },
                     trailingContent = {
@@ -465,6 +462,7 @@ fun PlayerSettings(
                 ))
                 add(Material3SettingsItem(
                     icon = painterResource(R.drawable.skip_next),
+                    highlightKey = settingsKey(R.string.skip_silence_instant),
                     title = { Text(stringResource(R.string.skip_silence_instant)) },
                     description = { Text(stringResource(R.string.skip_silence_instant_desc)) },
                     trailingContent = {
@@ -487,6 +485,7 @@ fun PlayerSettings(
                 ))
                 add(Material3SettingsItem(
                     icon = painterResource(R.drawable.volume_up),
+                    highlightKey = settingsKey(R.string.audio_normalization),
                     title = { Text(stringResource(R.string.audio_normalization)) },
                     trailingContent = {
                         Switch(
@@ -508,6 +507,7 @@ fun PlayerSettings(
                 if (audioNormalization) {
                     add(Material3SettingsItem(
                         icon = painterResource(R.drawable.volume_up),
+                        highlightKey = settingsKey(R.string.loudness_level),
                         title = { Text(stringResource(R.string.loudness_level)) },
                         description = {
                             Text(getLoudnessLevelLabel(loudnessLevel))
@@ -517,6 +517,7 @@ fun PlayerSettings(
                 }
                 add(Material3SettingsItem(
                     icon = painterResource(R.drawable.graphic_eq),
+                    highlightKey = settingsKey(R.string.audio_offload),
                     title = { Text(stringResource(R.string.audio_offload)) },
                     description = {
                         Text(
@@ -544,6 +545,7 @@ fun PlayerSettings(
                 ))
                 add(Material3SettingsItem(
                     icon = painterResource(R.drawable.graphic_eq),
+                    highlightKey = settingsKey(R.string.varispeed),
                     title = { Text(stringResource(R.string.varispeed)) },
                     description = {
                         Text(
@@ -569,6 +571,7 @@ fun PlayerSettings(
                 ))
                 add(Material3SettingsItem(
                     icon = painterResource(R.drawable.speed),
+                    highlightKey = settingsKey(R.string.audio_track_playback_params),
                     title = { Text(stringResource(R.string.audio_track_playback_params)) },
                     description = {
                         Text(stringResource(R.string.audio_track_playback_params_description))
@@ -594,6 +597,7 @@ fun PlayerSettings(
                 if (BuildConfig.CAST_AVAILABLE) {
                     add(Material3SettingsItem(
                         icon = painterResource(R.drawable.cast),
+                        highlightKey = settingsKey(R.string.google_cast),
                         title = { Text(stringResource(R.string.google_cast)) },
                         description = { Text(stringResource(R.string.google_cast_description)) },
                         trailingContent = {
@@ -616,6 +620,7 @@ fun PlayerSettings(
                 }
                 add(Material3SettingsItem(
                     icon = painterResource(R.drawable.arrow_forward),
+                    highlightKey = settingsKey(R.string.seek_seconds_addup),
                     title = { Text(stringResource(R.string.seek_seconds_addup)) },
                     description = { Text(stringResource(R.string.seek_seconds_addup_description)) },
                     trailingContent = {
@@ -705,6 +710,7 @@ fun PlayerSettings(
                 add(
                     Material3SettingsItem(
                         icon = painterResource(R.drawable.time_auto),
+                        highlightKey = settingsKey(R.string.enable_automatic_sleeptimer),
                         title = { Text(stringResource(R.string.enable_automatic_sleeptimer)) },
                         description = { Text(stringResource(R.string.sleeptimer_description)) },
                         trailingContent = {
@@ -729,6 +735,7 @@ fun PlayerSettings(
                     add(
                         Material3SettingsItem(
                             icon = painterResource(R.drawable.baseline_event_repeat_24),
+                            highlightKey = settingsKey(R.string.sleep_timer_repeat),
                             title = { Text(stringResource(R.string.sleep_timer_repeat)) },
                             description = {
                                 Text(
@@ -758,6 +765,7 @@ fun PlayerSettings(
                 add(
                     Material3SettingsItem(
                         icon = painterResource(R.drawable.more_time),
+                        highlightKey = settingsKey(R.string.sleep_timer_stop_after_current_song_title),
                         title = { Text(stringResource(R.string.sleep_timer_stop_after_current_song_title)) },
                         description = { Text(stringResource(R.string.sleep_timer_stop_after_current_song_description)) },
                         trailingContent = {
@@ -782,6 +790,7 @@ fun PlayerSettings(
                 add(
                     Material3SettingsItem(
                         icon = painterResource(R.drawable.timer_arrow_down),
+                        highlightKey = settingsKey(R.string.sleep_timer_fade_out_title),
                         title = { Text(stringResource(R.string.sleep_timer_fade_out_title)) },
                         description = { Text(stringResource(R.string.sleep_timer_fade_out_description)) },
                         trailingContent = {
@@ -817,6 +826,7 @@ fun PlayerSettings(
             items = listOf(
                 Material3SettingsItem(
                     icon = painterResource(R.drawable.volume_up),
+                    highlightKey = settingsKey(R.string.keep_playing_over_other_apps),
                     title = { Text(stringResource(R.string.keep_playing_over_other_apps)) },
                     description = { Text(stringResource(R.string.keep_playing_over_other_apps_desc)) },
                     trailingContent = {
@@ -846,6 +856,7 @@ fun PlayerSettings(
             items = listOf(
                 Material3SettingsItem(
                     icon = painterResource(R.drawable.queue_music),
+                    highlightKey = settingsKey(R.string.persistent_queue),
                     title = { Text(stringResource(R.string.persistent_queue)) },
                     description = { Text(stringResource(R.string.persistent_queue_desc)) },
                     trailingContent = {
@@ -867,6 +878,7 @@ fun PlayerSettings(
                 ),
                 Material3SettingsItem(
                     icon = painterResource(R.drawable.playlist_add),
+                    highlightKey = settingsKey(R.string.auto_load_more),
                     title = { Text(stringResource(R.string.auto_load_more)) },
                     description = { Text(stringResource(R.string.auto_load_more_desc)) },
                     trailingContent = {
@@ -888,6 +900,7 @@ fun PlayerSettings(
                 ),
                 Material3SettingsItem(
                     icon = painterResource(R.drawable.radio),
+                    highlightKey = settingsKey(R.string.auto_radio_queue),
                     title = { Text(stringResource(R.string.auto_radio_queue)) },
                     description = { Text(stringResource(R.string.auto_radio_queue_desc)) },
                     trailingContent = {
@@ -909,6 +922,7 @@ fun PlayerSettings(
                 ),
                 Material3SettingsItem(
                     icon = painterResource(R.drawable.skip_next),
+                    highlightKey = settingsKey(R.string.autoplay),
                     title = { Text(stringResource(R.string.autoplay)) },
                     description = { Text(stringResource(R.string.autoplay_desc)) },
                     trailingContent = {
@@ -930,6 +944,7 @@ fun PlayerSettings(
                 ),
                 Material3SettingsItem(
                     icon = painterResource(R.drawable.repeat),
+                    highlightKey = settingsKey(R.string.disable_load_more_when_repeat_all),
                     title = { Text(stringResource(R.string.disable_load_more_when_repeat_all)) },
                     description = { Text(stringResource(R.string.disable_load_more_when_repeat_all_desc)) },
                     trailingContent = {
@@ -951,6 +966,7 @@ fun PlayerSettings(
                 ),
                 Material3SettingsItem(
                     icon = painterResource(R.drawable.download),
+                    highlightKey = settingsKey(R.string.auto_download_on_like),
                     title = { Text(stringResource(R.string.auto_download_on_like)) },
                     description = { Text(stringResource(R.string.auto_download_on_like_desc)) },
                     trailingContent = {
@@ -972,6 +988,7 @@ fun PlayerSettings(
                 ),
                 Material3SettingsItem(
                     icon = painterResource(R.drawable.similar),
+                    highlightKey = settingsKey(R.string.enable_similar_content),
                     title = { Text(stringResource(R.string.enable_similar_content)) },
                     description = { Text(stringResource(R.string.similar_content_desc)) },
                     trailingContent = {
@@ -993,6 +1010,7 @@ fun PlayerSettings(
                 ),
                 Material3SettingsItem(
                     icon = painterResource(R.drawable.shuffle),
+                    highlightKey = settingsKey(R.string.persistent_shuffle_title),
                     title = { Text(stringResource(R.string.persistent_shuffle_title)) },
                     description = { Text(stringResource(R.string.persistent_shuffle_desc)) },
                     trailingContent = {
@@ -1014,6 +1032,7 @@ fun PlayerSettings(
                 ),
                 Material3SettingsItem(
                     icon = painterResource(R.drawable.shuffle),
+                    highlightKey = settingsKey(R.string.remember_shuffle_and_repeat),
                     title = { Text(stringResource(R.string.remember_shuffle_and_repeat)) },
                     description = { Text(stringResource(R.string.remember_shuffle_and_repeat_desc)) },
                     trailingContent = {
@@ -1035,6 +1054,7 @@ fun PlayerSettings(
                 ),
                 Material3SettingsItem(
                     icon = painterResource(R.drawable.shuffle),
+                    highlightKey = settingsKey(R.string.shuffle_playlist_first),
                     title = { Text(stringResource(R.string.shuffle_playlist_first)) },
                     description = { Text(stringResource(R.string.shuffle_playlist_first_desc)) },
                     trailingContent = {
@@ -1056,6 +1076,7 @@ fun PlayerSettings(
                 ),
                 Material3SettingsItem(
                     icon = painterResource(R.drawable.queue_music),
+                    highlightKey = settingsKey(R.string.prevent_duplicate_tracks_in_queue),
                     title = { Text(stringResource(R.string.prevent_duplicate_tracks_in_queue)) },
                     description = { Text(stringResource(R.string.prevent_duplicate_tracks_in_queue_desc)) },
                     trailingContent = {
@@ -1077,6 +1098,7 @@ fun PlayerSettings(
                 ),
                 Material3SettingsItem(
                     icon = painterResource(R.drawable.skip_next),
+                    highlightKey = settingsKey(R.string.auto_skip_next_on_error),
                     title = { Text(stringResource(R.string.auto_skip_next_on_error)) },
                     description = { Text(stringResource(R.string.auto_skip_next_on_error_desc)) },
                     trailingContent = {
@@ -1106,6 +1128,7 @@ fun PlayerSettings(
             items = listOf(
                 Material3SettingsItem(
                     icon = painterResource(R.drawable.clear_all),
+                    highlightKey = settingsKey(R.string.stop_music_on_task_clear),
                     title = { Text(stringResource(R.string.stop_music_on_task_clear)) },
                     trailingContent = {
                         Switch(
@@ -1126,6 +1149,7 @@ fun PlayerSettings(
                 ),
                 Material3SettingsItem(
                     icon = painterResource(R.drawable.volume_off_pause),
+                    highlightKey = settingsKey(R.string.pause_music_when_media_is_muted),
                     title = { Text(stringResource(R.string.pause_music_when_media_is_muted)) },
                     trailingContent = {
                         Switch(
@@ -1146,6 +1170,7 @@ fun PlayerSettings(
                 ),
                 Material3SettingsItem(
                     icon = painterResource(R.drawable.bluetooth),
+                    highlightKey = settingsKey(R.string.resume_on_bluetooth_connect),
                     title = { Text(stringResource(R.string.resume_on_bluetooth_connect)) },
                     trailingContent = {
                         Switch(
@@ -1166,6 +1191,7 @@ fun PlayerSettings(
                 ),
                 Material3SettingsItem(
                     icon = painterResource(R.drawable.screenshot),
+                    highlightKey = settingsKey(R.string.keep_screen_on_when_player_is_expanded),
                     title = { Text(stringResource(R.string.keep_screen_on_when_player_is_expanded)) },
                     trailingContent = {
                         Switch(
@@ -1188,22 +1214,6 @@ fun PlayerSettings(
         )
         Spacer(modifier = Modifier.height(16.dp))
     }
-
-    TopAppBar(
-        colors = pinkTopBarColors(),
-        title = { Text(stringResource(R.string.player_and_audio)) },
-        navigationIcon = {
-            IconButton(
-                onClick = navController::navigateUp,
-                onLongClick = navController::backToMain
-            ) {
-                Icon(
-                    painterResource(R.drawable.arrow_back),
-                    contentDescription = null
-                )
-            }
-        }
-    )
 }
 
 
