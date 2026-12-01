@@ -488,5 +488,6 @@ fun StorageSettings(
                     ),
                 ),
         )
+        SettingsRelated(navController, "settings/storage")
     }
 }

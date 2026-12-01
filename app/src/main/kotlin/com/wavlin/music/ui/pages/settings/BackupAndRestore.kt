@@ -214,6 +214,7 @@ fun BackupAndRestore(
                     ),
                 ),
         )
+        SettingsRelated(navController, "settings/backup_restore")
     }
 
     AddToPlaylistDialogOnline(

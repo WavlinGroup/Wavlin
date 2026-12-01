@@ -231,5 +231,6 @@ fun UpdaterScreen(
         }
 
         Spacer(Modifier.height(32.dp))
+        SettingsRelated(navController, "settings/updater")
     }
 }

@@ -647,5 +647,6 @@ fun AiSettings(navController: NavController) {
         )
 
         Spacer(modifier = Modifier.height(16.dp))
+        SettingsRelated(navController, "settings/ai")
     }
 }

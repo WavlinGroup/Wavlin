@@ -5,6 +5,7 @@
 
 package com.wavlin.music.ui.pages.settings.connections
 
+import com.wavlin.music.ui.pages.settings.SettingsRelated
 import com.wavlin.music.ui.kit.SettingsScaffold
 import com.wavlin.music.ui.kit.settingsKey
 import com.wavlin.music.ui.kit.pinkTopBarColors
@@ -608,5 +609,6 @@ fun LastFMSettings(
                 ),
             )
         )
+        SettingsRelated(navController, "settings/integrations/lastfm")
     }
 }

@@ -5,6 +5,7 @@
 
 package com.wavlin.music.ui.pages.settings
 
+import com.wavlin.music.ui.kit.LocalReduceGlass
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
@@ -100,7 +101,7 @@ private fun SettingsSearchResultRow(
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val scale by animateFloatAsState(
-        targetValue = if (pressed) 0.97f else 1f,
+        targetValue = if (pressed && !LocalReduceGlass.current) 0.97f else 1f,
         animationSpec = spring(dampingRatio = 0.6f, stiffness = 500f),
         label = "settingsResultPress",
     )

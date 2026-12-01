@@ -1217,6 +1217,7 @@ fun PlayerSettings(
                 )
             )
         )
+        SettingsRelated(navController, "settings/player")
         Spacer(modifier = Modifier.height(16.dp))
     }
 }

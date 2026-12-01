@@ -5,6 +5,7 @@
 
 package com.wavlin.music.ui.pages.settings.connections
 
+import com.wavlin.music.ui.pages.settings.SettingsRelated
 import com.wavlin.music.ui.kit.SettingsScaffold
 import com.wavlin.music.ui.kit.settingsKey
 import androidx.compose.foundation.layout.Arrangement
@@ -72,5 +73,6 @@ fun SpotifySettings(
             }
         }
         }
+        SettingsRelated(navController, "settings/integrations/spotify")
     }
 }

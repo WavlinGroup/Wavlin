@@ -2012,6 +2012,7 @@ fun AppearanceSettings(
                 Text(stringResource(R.string.experimental_lyrics_beta_message))
             }
         }
+        SettingsRelated(navController, "settings/appearance")
     }
 }
 

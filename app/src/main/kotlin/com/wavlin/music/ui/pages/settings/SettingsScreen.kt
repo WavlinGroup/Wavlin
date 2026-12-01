@@ -5,6 +5,7 @@
 
 package com.wavlin.music.ui.pages.settings
 
+import com.wavlin.music.ui.kit.LocalReduceGlass
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -91,7 +92,7 @@ fun SettingsScreen(
     ) {
         Crossfade(
             targetState = query.isNotBlank(),
-            animationSpec = tween(durationMillis = 180, easing = FastOutSlowInEasing),
+            animationSpec = tween(durationMillis = if (LocalReduceGlass.current) 0 else 180, easing = FastOutSlowInEasing),
             label = "settingsSearch",
         ) { searching ->
             if (searching) {
@@ -106,6 +107,8 @@ fun SettingsScreen(
                 )
             } else {
                 Column {
+                SettingsRecommendedCard(navController)
+
                 SettingsHeroCard(onClick = { navController.navigate("settings/about") })
 
                 Spacer(modifier = Modifier.height(8.dp))

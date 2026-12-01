@@ -189,5 +189,6 @@ fun RomanizationSettings(
             title = stringResource(R.string.content_language),
             items = checkboxesList
         )
+        SettingsRelated(navController, "settings/content/romanization")
     }
 }

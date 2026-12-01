@@ -135,6 +135,7 @@ fun StreamSourcesSettings(
         )
 
         Spacer(modifier = Modifier.height(16.dp))
+        SettingsRelated(navController, "settings/stream_sources")
     }
 }
 
