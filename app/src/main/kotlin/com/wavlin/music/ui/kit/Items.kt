@@ -485,10 +485,12 @@ fun GridItem(
     Column(
         modifier = if (fillMaxWidth) {
             modifier
+                .press3D(maxTilt = 6f)
                 .padding(itemPadding)
                 .fillMaxWidth()
         } else {
             modifier
+                .press3D(maxTilt = 6f)
                 .padding(itemPadding)
                 .width(gridHeight * thumbnailRatio)
         }

@@ -6,7 +6,16 @@
 package com.wavlin.music.ui.kit
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChange
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -173,7 +182,18 @@ internal fun WavlinDock(
                     .requiredWidth(fullWidth)
                     .fillMaxHeight()
                     .graphicsLayer { alpha = (1f - progress.value * 2.5f).coerceIn(0f, 1f) }
-                    .then(if (compact) Modifier.clearAndSetSemantics {} else Modifier),
+                    .then(
+                        if (compact) {
+                            Modifier.clearAndSetSemantics {}
+                        } else {
+                            Modifier.dockPillDrag(glide, navigationItems.size) { index ->
+                                val screen = navigationItems[index]
+                                if (!isRouteSelected(currentRoute, screen.route, navigationItems)) {
+                                    glide.tap(index) { onItemClick(screen, false) }
+                                }
+                            }
+                        },
+                    ),
             )
 
             val current = navigationItems.getOrNull(glide.targetIndex)
@@ -217,6 +237,39 @@ internal fun WavlinDock(
         }
     }
 }
+
+/** Dragging a finger across the dock carries the pill with it; letting go opens the tab the pill ends on. */
+private fun Modifier.dockPillDrag(glide: TabGlide, count: Int, onPick: (Int) -> Unit): Modifier =
+    pointerInput(glide, count) {
+        if (count == 0) return@pointerInput
+        coroutineScope {
+            awaitEachGesture {
+                val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                val slot = size.width.toFloat() / count
+                var travel = 0f
+                var dragging = false
+                while (true) {
+                    val event = awaitPointerEvent(PointerEventPass.Initial)
+                    val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                    if (!change.pressed) break
+                    travel += change.positionChange().x
+                    if (!dragging && abs(travel) > viewConfiguration.touchSlop) dragging = true
+                    if (dragging) {
+                        change.consume()
+                        val position = (change.position.x / slot - 0.5f).coerceIn(0f, count - 1f)
+                        launch { glide.pillPos.snapTo(position) }
+                    }
+                }
+                if (dragging) {
+                    val target = glide.pillPos.value.roundToInt().coerceIn(0, count - 1)
+                    launch {
+                        glide.pillPos.animateTo(target.toFloat(), spring(dampingRatio = 0.8f, stiffness = Spring.StiffnessMediumLow))
+                    }
+                    onPick(target)
+                }
+            }
+        }
+    }
 
 /** Reads the animation in the layout phase, so shrinking the dock does not recompose it every frame. */
 internal fun Modifier.animatedDockWidth(progress: State<Float>, pillFraction: Float): Modifier =
