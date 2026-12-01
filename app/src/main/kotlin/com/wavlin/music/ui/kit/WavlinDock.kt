@@ -128,6 +128,8 @@ internal fun WavlinDock(
     val pillWidth = if (slimNav) 76.dp else 140.dp
     val pink = LocalPinkLilyTheme.current
     val colors = MaterialTheme.colorScheme
+    val chrome = !pink && !pureBlack && isChromeDark()
+    val onDark = pureBlack || chrome
 
     BoxWithConstraints(
         modifier = modifier.padding(start = WavlinSpace.L, end = WavlinSpace.L, top = 6.dp),
@@ -136,6 +138,8 @@ internal fun WavlinDock(
         val fullWidth = maxWidth
         val glass = if (pink) {
             Modifier.pinkGlass(CircleShape)
+        } else if (chrome) {
+            Modifier.chromeGlass(CircleShape)
         } else {
             Modifier
                 .legacyGlassPanel(
@@ -164,7 +168,7 @@ internal fun WavlinDock(
                 onSearchLongClick = onSearchLongClick,
                 glide = glide,
                 slimNav = slimNav,
-                pureBlack = pureBlack,
+                pureBlack = onDark,
                 modifier = Modifier
                     .requiredWidth(fullWidth)
                     .fillMaxHeight()
@@ -186,14 +190,14 @@ internal fun WavlinDock(
                         painter = painterResource(current.iconIdActive),
                         contentDescription = null,
                         modifier = Modifier.size(22.dp),
-                        tint = if (pureBlack) Color.White else colors.primary,
+                        tint = if (onDark) Color.White else colors.primary,
                     )
                     if (!slimNav) {
                         Spacer(Modifier.width(WavlinSpace.S))
                         Text(
                             text = stringResource(current.titleId),
                             style = MaterialTheme.typography.labelLarge,
-                            color = if (pureBlack) Color.White else colors.onSurface,
+                            color = if (onDark) Color.White else colors.onSurface,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )

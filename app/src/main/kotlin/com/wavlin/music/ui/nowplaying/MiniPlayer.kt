@@ -7,6 +7,8 @@
 
 package com.wavlin.music.ui.nowplaying
 
+import com.wavlin.music.ui.kit.chromeGlass
+import com.wavlin.music.ui.kit.isChromeDark
 import com.wavlin.music.ui.kit.pinkGlass
 import com.wavlin.music.ui.kit.pinkGlassEdge
 import com.wavlin.music.ui.kit.appleGlass
@@ -401,6 +403,7 @@ private fun NewMiniPlayer(
         // Other styles (pure black, thumbnail blur, gradient) are explicit user
         // choices already, so they keep their own flat/artwork background untouched.
         val useGlassBackdrop = miniPlayerBackground == MiniPlayerBackgroundStyle.DEFAULT
+        val chromeLook = useGlassBackdrop && !pinkLily && isChromeDark()
         Box(
             modifier =
                 Modifier
@@ -414,7 +417,9 @@ private fun NewMiniPlayer(
                     .clip(RoundedCornerShape(32.dp))
                     .let { base ->
                         if (useGlassBackdrop) {
-                            if (LocalInterfaceAppleMusic.current) {
+                            if (chromeLook) {
+                                base.chromeGlass(RoundedCornerShape(32.dp))
+                            } else if (LocalInterfaceAppleMusic.current) {
                                 base.appleGlass(RoundedCornerShape(32.dp), if (pinkLily) pinkLilyHazeStyle() else HazeMaterials.thin())
                             } else {
                                 base.hazeEffect(state = hazeState, style = if (pinkLily) pinkLilyHazeStyle() else HazeMaterials.thin())
@@ -424,7 +429,7 @@ private fun NewMiniPlayer(
                         }
                     }
                     .let { base ->
-                        if (useGlassBackdrop && pinkLily) {
+                        if (useGlassBackdrop && (pinkLily || chromeLook)) {
                             base
                         } else {
                             base.border(1.dp, glassStrokeBrush(), RoundedCornerShape(32.dp))
