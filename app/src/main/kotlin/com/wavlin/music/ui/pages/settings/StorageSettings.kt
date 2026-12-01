@@ -5,12 +5,14 @@
 
 package com.wavlin.music.ui.pages.settings
 
+import com.wavlin.music.ui.kit.StorageUsageCard
 import com.wavlin.music.ui.kit.SettingsScaffold
 import com.wavlin.music.ui.kit.settingsKey
 import com.wavlin.music.ui.kit.pinkTopBarColors
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.only
@@ -288,6 +290,14 @@ fun StorageSettings(
         onBack = navController::navigateUp,
         onBackLongClick = navController::backToMain,
     ) {
+        StorageUsageCard(
+            downloadBytes = downloadCacheSize,
+            songCacheBytes = playerCacheSize,
+            imageCacheBytes = imageCacheSize,
+        )
+
+        Spacer(modifier = Modifier.height(12.dp))
+
         Material3SettingsGroup(
             title = stringResource(R.string.storage),
             items =

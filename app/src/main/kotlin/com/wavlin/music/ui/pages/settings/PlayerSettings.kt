@@ -5,6 +5,7 @@
 
 package com.wavlin.music.ui.pages.settings
 
+import com.wavlin.music.ui.kit.SkipSilencePreviewCard
 import com.wavlin.music.ui.kit.SettingsScaffold
 import com.wavlin.music.ui.kit.settingsKey
 import com.wavlin.music.ui.kit.CrossfadePreviewCard
@@ -296,6 +297,10 @@ fun PlayerSettings(
         Spacer(modifier = Modifier.height(12.dp))
 
         LoudnessPreviewCard(enabled = audioNormalization, level = loudnessLevel)
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        SkipSilencePreviewCard(enabled = skipSilence, instant = skipSilenceInstant)
 
         Spacer(modifier = Modifier.height(12.dp))
 

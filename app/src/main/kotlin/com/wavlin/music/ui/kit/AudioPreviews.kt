@@ -5,6 +5,14 @@
 
 package com.wavlin.music.ui.kit
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.ui.Alignment
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.background
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.Box
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -137,6 +145,48 @@ fun LoudnessPreviewCard(
                     topLeft = Offset(i * slot + (slot - barWidth) / 2f, (size.height - barHeight) / 2f),
                     size = Size(barWidth, barHeight),
                     cornerRadius = CornerRadius(barWidth / 2f),
+                )
+            }
+        }
+    }
+}
+
+private val SkipSilenceBars =
+    floatArrayOf(0.8f, 0.6f, 0.9f, 0.14f, 0.1f, 0.12f, 0.1f, 0.85f, 0.7f, 0.95f, 0.12f, 0.1f, 0.14f, 0.1f, 0.9f, 0.75f, 0.8f)
+private const val SilentBarMax = 0.3f
+private const val SkippedBarWeight = 0.04f
+
+/** Relative width of one bar: a silent bar keeps its full width when skipping is off and nearly vanishes when it is on. */
+internal fun skipSilenceBarWeight(ratio: Float, enabled: Boolean): Float =
+    if (enabled && ratio < SilentBarMax) SkippedBarWeight else 1f
+
+/** A waveform with quiet gaps. Turning skip silence on squeezes the gaps out, so the loud parts close up. */
+@Composable
+fun SkipSilencePreviewCard(
+    enabled: Boolean,
+    instant: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val spec = spring<Float>(
+        dampingRatio = if (instant) 0.9f else 0.8f,
+        stiffness = if (instant) Spring.StiffnessMedium else Spring.StiffnessLow,
+    )
+    SettingsPreviewFrame(label = stringResource(R.string.skip_silence), modifier = modifier) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.fillMaxWidth().height(72.dp).padding(horizontal = 14.dp, vertical = 10.dp),
+        ) {
+            SkipSilenceBars.forEachIndexed { index, ratio ->
+                val weight by animateFloatAsState(skipSilenceBarWeight(ratio, enabled), spec, label = "skipSilenceBar$index")
+                val silent = ratio < SilentBarMax
+                Box(
+                    Modifier
+                        .weight(weight.coerceAtLeast(0.001f))
+                        .fillMaxHeight(ratio)
+                        .clip(RoundedCornerShape(50))
+                        .background(if (silent) scheme.onSurfaceVariant.copy(alpha = 0.45f) else scheme.primary),
                 )
             }
         }
