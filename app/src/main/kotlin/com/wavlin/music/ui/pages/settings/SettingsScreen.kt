@@ -5,6 +5,7 @@
 
 package com.wavlin.music.ui.pages.settings
 
+import com.wavlin.music.ui.kit.SettingsArt
 import com.wavlin.music.ui.kit.Material3SettingsTiles
 import com.wavlin.music.ui.kit.pinkTopBarColors
 import android.content.ActivityNotFoundException
@@ -88,12 +89,14 @@ fun SettingsScreen(
                     icon = painterResource(R.drawable.palette),
                     title = { Text(stringResource(R.string.appearance)) },
                     description = { Text(stringResource(R.string.settings_desc_appearance)) },
+                    art = SettingsArt.PALETTE,
                     onClick = { navController.navigate("settings/appearance") }
                 ),
                 Material3SettingsItem(
                     icon = painterResource(R.drawable.grid_view),
                     title = { Text(stringResource(R.string.app_icon)) },
                     description = { Text(stringResource(R.string.settings_desc_app_icon)) },
+                    art = SettingsArt.APPS,
                     onClick = { navController.navigate("settings/app_icon") }
                 )
             )
@@ -110,6 +113,7 @@ fun SettingsScreen(
                     icon = painterResource(R.drawable.play),
                     title = { Text(stringResource(R.string.player_and_audio)) },
                     description = { Text(stringResource(R.string.settings_desc_player)) },
+                    art = SettingsArt.EQUALIZER,
                     onClick = { navController.navigate("settings/player") }
                 )
                 )
@@ -118,6 +122,7 @@ fun SettingsScreen(
                     icon = painterResource(R.drawable.radio),
                     title = { Text(stringResource(R.string.stream_sources)) },
                     description = { Text(stringResource(R.string.settings_desc_stream_sources)) },
+                    art = SettingsArt.RADIO,
                     onClick = { navController.navigate("settings/stream_sources") }
                 )
                 )
@@ -126,6 +131,7 @@ fun SettingsScreen(
                     icon = painterResource(R.drawable.language),
                     title = { Text(stringResource(R.string.content)) },
                     description = { Text(stringResource(R.string.settings_desc_content)) },
+                    art = SettingsArt.GLOBE,
                     onClick = { navController.navigate("settings/content") }
                 )
                 )
@@ -134,6 +140,7 @@ fun SettingsScreen(
                     icon = painterResource(R.drawable.translate),
                     title = { Text(stringResource(R.string.ai_lyrics_translation)) },
                     description = { Text(stringResource(R.string.settings_desc_ai)) },
+                    art = SettingsArt.TRANSLATE,
                     onClick = { navController.navigate("settings/ai") }
                 )
                 )
@@ -143,6 +150,7 @@ fun SettingsScreen(
                     icon = painterResource(R.drawable.ic_android_auto),
                     title = { Text(stringResource(R.string.android_auto)) },
                     description = { Text(stringResource(R.string.settings_desc_android_auto)) },
+                    art = SettingsArt.STEERING,
                     onClick = { navController.navigate("settings/android_auto") }
                 )
                     )

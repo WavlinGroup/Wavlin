@@ -92,7 +92,8 @@ data class Material3SettingsItem(
     val showBadge: Boolean = false,
     val isHighlighted: Boolean = false,
     val enabled: Boolean = true,
-    val onClick: (() -> Unit)? = null
+    val onClick: (() -> Unit)? = null,
+    val art: SettingsArt? = null,
 )
 
 
@@ -473,7 +474,16 @@ private fun SettingsTile(
                 onClick = { item.onClick?.invoke() },
             ),
     ) {
-        item.icon?.let { painter ->
+        if (item.art != null) {
+            SettingsArtImage(
+                art = item.art,
+                color = scheme.onSurface.copy(alpha = 0.24f),
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .offset(x = 16.dp, y = 10.dp)
+                    .size(116.dp),
+            )
+        } else item.icon?.let { painter ->
             Icon(
                 painter = painter,
                 contentDescription = null,
