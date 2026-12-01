@@ -137,8 +137,7 @@ internal fun WavlinDock(
     val pillWidth = if (slimNav) 76.dp else 140.dp
     val pink = LocalPinkLilyTheme.current
     val colors = MaterialTheme.colorScheme
-    val chrome = !pink && !pureBlack && isChromeDark()
-    val onDark = pureBlack || chrome
+    val onDark = pureBlack
 
     BoxWithConstraints(
         modifier = modifier.padding(start = WavlinSpace.L, end = WavlinSpace.L, top = 6.dp),
@@ -147,19 +146,8 @@ internal fun WavlinDock(
         val fullWidth = maxWidth
         val glass = if (pink) {
             Modifier.pinkGlass(CircleShape)
-        } else if (chrome) {
-            Modifier.chromeGlass(CircleShape)
         } else {
-            Modifier
-                .legacyGlassPanel(
-                    shape = CircleShape,
-                    style = if (pureBlack) pureBlackHazeStyle() else HazeMaterials.thin(),
-                    drawStroke = !LocalReduceGlass.current,
-                )
-                .background(
-                    if (pureBlack) Color.Transparent else colors.surfaceContainerHigh.copy(alpha = 0.5f),
-                    CircleShape,
-                )
+            Modifier.floatingGlass(CircleShape, pureBlack)
         }
 
         Box(

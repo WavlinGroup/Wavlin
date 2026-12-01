@@ -9,8 +9,7 @@ package com.wavlin.music.ui.nowplaying
 
 import androidx.compose.animation.animateColorAsState
 import com.wavlin.music.ui.style.ringAccent
-import com.wavlin.music.ui.kit.chromeGlass
-import com.wavlin.music.ui.kit.isChromeDark
+import com.wavlin.music.ui.kit.floatingGlass
 import com.wavlin.music.ui.kit.pinkGlass
 import com.wavlin.music.ui.kit.pinkGlassEdge
 import com.wavlin.music.ui.kit.appleGlass
@@ -108,6 +107,7 @@ import com.wavlin.music.R
 import com.wavlin.music.core.config.CropAlbumArtKey
 import com.wavlin.music.core.config.DarkModeKey
 import com.wavlin.music.core.config.MiniPlayerHeight
+import com.wavlin.music.core.config.PureBlackKey
 import com.wavlin.music.core.config.PureBlackMiniPlayerKey
 import com.wavlin.music.core.config.SwipeSensitivityKey
 import com.wavlin.music.core.config.SelectedThemeColorKey
@@ -436,7 +436,7 @@ private fun NewMiniPlayer(
         // Other styles (pure black, thumbnail blur, gradient) are explicit user
         // choices already, so they keep their own flat/artwork background untouched.
         val useGlassBackdrop = miniPlayerBackground == MiniPlayerBackgroundStyle.DEFAULT
-        val chromeLook = useGlassBackdrop && !pinkLily && isChromeDark()
+        val pureBlackEnabled by rememberPreference(PureBlackKey, defaultValue = false)
         Box(
             modifier =
                 Modifier
@@ -450,19 +450,17 @@ private fun NewMiniPlayer(
                     .clip(RoundedCornerShape(32.dp))
                     .let { base ->
                         if (useGlassBackdrop) {
-                            if (chromeLook) {
-                                base.chromeGlass(RoundedCornerShape(32.dp))
-                            } else if (LocalInterfaceAppleMusic.current) {
-                                base.appleGlass(RoundedCornerShape(32.dp), if (pinkLily) pinkLilyHazeStyle() else HazeMaterials.thin())
+                            if (pinkLily) {
+                                base.appleGlass(RoundedCornerShape(32.dp), pinkLilyHazeStyle())
                             } else {
-                                base.hazeEffect(state = hazeState, style = if (pinkLily) pinkLilyHazeStyle() else HazeMaterials.thin())
+                                base.floatingGlass(RoundedCornerShape(32.dp), pureBlackEnabled && useDarkTheme)
                             }
                         } else {
                             base.background(color = backgroundColor)
                         }
                     }
                     .let { base ->
-                        if (useGlassBackdrop && (pinkLily || chromeLook)) {
+                        if (useGlassBackdrop) {
                             base
                         } else {
                             base.border(1.dp, glassStrokeBrush(), RoundedCornerShape(32.dp))

@@ -8,6 +8,8 @@
 
 package com.wavlin.music.ui.kit
 
+import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
+import dev.chrisbanes.haze.materials.HazeMaterials
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
@@ -39,44 +41,26 @@ import dev.chrisbanes.haze.HazeTint
 import dev.chrisbanes.haze.hazeEffect
 import kotlinx.coroutines.launch
 
-/** Near-black base of the floating chrome. */
-val ChromeTint = Color(0xFF131313)
-
-private const val ChromeTintAlpha = 0.78f
-private const val ChromeHairlineWidthPx = 2f
-private val ChromeHairlineColor = Color.White.copy(alpha = 0.05f)
-
-/** True when the active color scheme is dark, which is when the dark chrome look applies. */
+/** True when the active color scheme is dark, which is when the dark card look applies. */
 @Composable
 fun isChromeDark(): Boolean = MaterialTheme.colorScheme.background.luminance() < 0.5f
 
-fun chromeHazeStyle(): HazeStyle = HazeStyle(
-    backgroundColor = ChromeTint,
-    tints = listOf(HazeTint(ChromeTint.copy(alpha = ChromeTintAlpha))),
-    blurRadius = 24.dp,
-    noiseFactor = 0.06f,
-)
-
-/** A 2 px hairline just inside the edge, the same on every screen density. */
+/**
+ * The liquid glass of the floating bars: a Haze blur of whatever scrolls under them with a lit rim. The dock and the mini
+ * player both use it, so they always look the same.
+ */
+@OptIn(ExperimentalHazeMaterialsApi::class)
 @Composable
-fun Modifier.chromeHairline(shape: Shape): Modifier {
-    val width = with(LocalDensity.current) { ChromeHairlineWidthPx.toDp() }
-    return border(width, ChromeHairlineColor, shape)
-}
-
-/** Dark frosted glass over the shared Haze source. Falls back to a flat fill while nothing is recorded to blur. */
-@Composable
-fun Modifier.chromeGlass(shape: Shape): Modifier {
-    val hazeState = LocalHazeState.current
-    val sourceActive = LocalHazeSourceActive.current
-    val clipped = clip(shape)
-    val glass = if (sourceActive) {
-        clipped.hazeEffect(state = hazeState, style = chromeHazeStyle())
-    } else {
-        clipped.background(ChromeTint.copy(alpha = 0.92f))
-    }
-    return glass.chromeHairline(shape)
-}
+fun Modifier.floatingGlass(shape: Shape, pureBlack: Boolean): Modifier =
+    this
+        .legacyGlassPanel(
+            shape = shape,
+            style = if (pureBlack) pureBlackHazeStyle() else HazeMaterials.thin(),
+            drawStroke = !LocalReduceGlass.current,
+        ).background(
+            if (pureBlack) Color.Transparent else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.5f),
+            shape,
+        )
 
 private const val DefaultMaxTilt = 7f
 private const val DefaultPressedScale = 0.97f

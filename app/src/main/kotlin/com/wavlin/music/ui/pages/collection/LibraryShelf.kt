@@ -5,6 +5,7 @@
 
 package com.wavlin.music.ui.pages.collection
 
+import com.wavlin.music.ui.kit.isChromeDark
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
@@ -78,6 +79,7 @@ fun LibraryBento(
     val albums = categories.first { it.filter == LibraryFilter.ALBUMS }
     val rest = categories.filter { it !== hero && it !== songs && it !== albums }
     val colors = MaterialTheme.colorScheme
+    val cardFill = libraryCardFill()
 
     Column(
         verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -90,8 +92,8 @@ fun LibraryBento(
             BentoTile(
                 category = hero,
                 large = true,
-                container = colors.primaryContainer,
-                content = colors.onPrimaryContainer,
+                container = cardFill,
+                content = colors.onSurface,
                 appleMusic = appleMusic,
                 onClick = { onSelect(hero.filter) },
                 modifier = Modifier.weight(1.1f).fillMaxHeight(),
@@ -103,8 +105,8 @@ fun LibraryBento(
                 BentoTile(
                     category = songs,
                     large = false,
-                    container = colors.secondaryContainer,
-                    content = colors.onSecondaryContainer,
+                    container = cardFill,
+                    content = colors.onSurface,
                     appleMusic = appleMusic,
                     onClick = { onSelect(songs.filter) },
                     modifier = Modifier.weight(1f).fillMaxWidth(),
@@ -112,8 +114,8 @@ fun LibraryBento(
                 BentoTile(
                     category = albums,
                     large = false,
-                    container = colors.tertiaryContainer,
-                    content = colors.onTertiaryContainer,
+                    container = cardFill,
+                    content = colors.onSurface,
                     appleMusic = appleMusic,
                     onClick = { onSelect(albums.filter) },
                     modifier = Modifier.weight(1f).fillMaxWidth(),
@@ -129,7 +131,7 @@ fun LibraryBento(
                     BentoTile(
                         category = category,
                         large = false,
-                        container = colors.surfaceContainerHigh,
+                        container = cardFill,
                         content = colors.onSurface,
                         appleMusic = appleMusic,
                         onClick = { onSelect(category.filter) },
@@ -196,13 +198,13 @@ private fun BentoTile(
                     modifier = Modifier
                         .padding(16.dp)
                         .size(40.dp)
-                        .background(content.copy(alpha = 0.12f), CircleShape)
+                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.16f), CircleShape)
                         .align(Alignment.TopStart),
                 ) {
                     Icon(
                         painter = painterResource(category.iconRes),
                         contentDescription = null,
-                        tint = content,
+                        tint = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.size(22.dp),
                     )
                 }
@@ -227,7 +229,7 @@ private fun BentoTile(
                     Icon(
                         painter = painterResource(category.iconRes),
                         contentDescription = null,
-                        tint = if (chip) MaterialTheme.colorScheme.primary else content,
+                        tint = content,
                         modifier = Modifier.size(22.dp),
                     )
                     Text(
@@ -244,6 +246,11 @@ private fun BentoTile(
     }
 }
 
+/** Flat card color shared by every Library tile, the same dark card as Settings and the drawer. */
+@Composable
+private fun libraryCardFill(): Color =
+    if (isChromeDark()) Color(0xFF1A1A1A) else MaterialTheme.colorScheme.surfaceContainerHigh
+
 /** Collection card styled as a record sleeve: the disc peeks out of the right edge and gives a small spin when pressed. */
 @Composable
 fun LibrarySleeveCard(
@@ -252,12 +259,8 @@ fun LibrarySleeveCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val colors = MaterialTheme.colorScheme
-    val (container, content) = when (collection.colorSlot % 3) {
-        0 -> colors.primaryContainer to colors.onPrimaryContainer
-        1 -> colors.secondaryContainer to colors.onSecondaryContainer
-        else -> colors.tertiaryContainer to colors.onTertiaryContainer
-    }
+    val container = libraryCardFill()
+    val content = MaterialTheme.colorScheme.onSurface
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
@@ -328,7 +331,7 @@ fun LibrarySleeveCard(
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier
                 .align(Alignment.BottomStart)
-                .widthIn(max = 100.dp)
+                .widthIn(max = 124.dp)
                 .padding(start = 16.dp, bottom = 14.dp),
         )
     }
