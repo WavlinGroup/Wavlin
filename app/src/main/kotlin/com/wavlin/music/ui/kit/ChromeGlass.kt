@@ -46,21 +46,13 @@ import kotlinx.coroutines.launch
 fun isChromeDark(): Boolean = MaterialTheme.colorScheme.background.luminance() < 0.5f
 
 /**
- * The liquid glass of the floating bars: a Haze blur of whatever scrolls under them with a lit rim. The dock and the mini
- * player both use it, so they always look the same.
+ * The liquid glass of the floating bars, shared by the dock and the mini player so they always look the same. It bends the
+ * live page behind it, and drops to the Haze blur where the app has no live backdrop to sample.
  */
 @OptIn(ExperimentalHazeMaterialsApi::class)
 @Composable
 fun Modifier.floatingGlass(shape: Shape, pureBlack: Boolean): Modifier =
-    this
-        .legacyGlassPanel(
-            shape = shape,
-            style = if (pureBlack) pureBlackHazeStyle() else HazeMaterials.thin(),
-            drawStroke = !LocalReduceGlass.current,
-        ).background(
-            if (pureBlack) Color.Transparent else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.5f),
-            shape,
-        )
+    appleGlass(shape, if (pureBlack) pureBlackHazeStyle() else HazeMaterials.thin())
 
 private const val DefaultMaxTilt = 7f
 private const val DefaultPressedScale = 0.97f
