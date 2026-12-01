@@ -1331,4 +1331,7 @@
     <string name="lyrics_offset_best_guess">It\'s a best guess, so check it by ear.</string>
     <string name="lyrics_offset_drift">The timing also drifts by %1$s s over the song, so it\'s set to fit the middle best.</string>
     <string name="lyrics_offset_synced_toast">Lyrics synced to the singing</string>
+    <string name="preview_lyric_before">Say it like you mean it</string>
+    <string name="preview_lyric_now">Every word in time</string>
+    <string name="preview_lyric_after">Turn it up and sing</string>
 </resources>

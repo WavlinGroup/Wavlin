@@ -5,6 +5,8 @@
 
 package com.wavlin.music.ui.pages.settings
 
+import com.wavlin.music.ui.kit.LyricsPreviewCard
+import com.wavlin.music.ui.kit.MiniPlayerStylePreviewCard
 import android.Manifest
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -1173,6 +1175,10 @@ fun AppearanceSettings(
 
         var showSensitivityDialog by rememberSaveable { mutableStateOf(false) }
 
+        MiniPlayerStylePreviewCard(style = miniPlayerBackground)
+
+        Spacer(modifier = Modifier.height(12.dp))
+
         Material3SettingsGroup(
             title = stringResource(R.string.player),
             items =
@@ -1452,6 +1458,19 @@ fun AppearanceSettings(
         }
 
         Spacer(modifier = Modifier.height(27.dp))
+
+        LyricsPreviewCard(
+            textSize = lyricsTextSize,
+            lineSpacing = lyricsLineSpacing,
+            textAlign =
+                when (lyricsPosition) {
+                    LyricsPosition.LEFT -> androidx.compose.ui.text.style.TextAlign.Start
+                    LyricsPosition.CENTER -> androidx.compose.ui.text.style.TextAlign.Center
+                    LyricsPosition.RIGHT -> androidx.compose.ui.text.style.TextAlign.End
+                },
+        )
+
+        Spacer(modifier = Modifier.height(12.dp))
 
         Material3SettingsGroup(
             title = stringResource(R.string.lyrics),
