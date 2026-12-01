@@ -5,6 +5,8 @@
 
 package com.wavlin.music.ui.pages.settings
 
+import com.wavlin.music.ui.kit.SettingsScaffold
+import com.wavlin.music.ui.kit.settingsKey
 import com.wavlin.music.ui.kit.pinkTopBarColors
 import androidx.annotation.StringRes
 import androidx.compose.foundation.horizontalScroll
@@ -69,21 +71,11 @@ fun StreamSourcesSettings(
         stringResource(R.string.stream_source_tvhtml5) to tvhtml5,
     ).filter { it.second }.map { it.first }
 
-    Column(
-        Modifier
-            .windowInsetsPadding(
-                LocalPlayerAwareWindowInsets.current.only(
-                    WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom
-                )
-            )
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp)
+    SettingsScaffold(
+        title = stringResource(R.string.stream_sources),
+        onBack = navController::navigateUp,
+        onBackLongClick = navController::backToMain,
     ) {
-        Spacer(
-            Modifier.windowInsetsPadding(
-                LocalPlayerAwareWindowInsets.current.only(WindowInsetsSides.Top)
-            )
-        )
 
         Text(
             text = stringResource(R.string.stream_source_order),
@@ -144,22 +136,6 @@ fun StreamSourcesSettings(
 
         Spacer(modifier = Modifier.height(16.dp))
     }
-
-    TopAppBar(
-        colors = pinkTopBarColors(),
-        title = { Text(stringResource(R.string.stream_sources)) },
-        navigationIcon = {
-            IconButton(
-                onClick = navController::navigateUp,
-                onLongClick = navController::backToMain,
-            ) {
-                Icon(
-                    painterResource(R.drawable.arrow_back),
-                    contentDescription = null,
-                )
-            }
-        }
-    )
 }
 
 @Composable

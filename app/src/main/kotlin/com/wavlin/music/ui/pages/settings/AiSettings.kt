@@ -5,6 +5,9 @@
 
 package com.wavlin.music.ui.pages.settings
 
+import com.wavlin.music.ui.support.backToMain
+import com.wavlin.music.ui.kit.SettingsScaffold
+import com.wavlin.music.ui.kit.settingsKey
 import com.wavlin.music.ui.kit.pinkTopBarColors
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -466,22 +469,11 @@ fun AiSettings(navController: NavController) {
         )
     }
 
-    Column(
-        Modifier
-            .windowInsetsPadding(
-                LocalPlayerAwareWindowInsets.current.only(
-                    WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom,
-                ),
-            ).verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp),
+    SettingsScaffold(
+        title = stringResource(R.string.ai_lyrics_translation),
+        onBack = navController::navigateUp,
+        onBackLongClick = navController::backToMain,
     ) {
-        Spacer(
-            Modifier.windowInsetsPadding(
-                LocalPlayerAwareWindowInsets.current.only(
-                    WindowInsetsSides.Top,
-                ),
-            ),
-        )
 
         Material3SettingsGroup(
             title = stringResource(R.string.ai_provider),
@@ -489,6 +481,7 @@ fun AiSettings(navController: NavController) {
                 listOf(
                     Material3SettingsItem(
                         icon = painterResource(R.drawable.explore_outlined),
+                        highlightKey = settingsKey(R.string.ai_provider),
                         title = { Text(stringResource(R.string.ai_provider)) },
                         description = { Text(aiProvider) },
                         onClick = { showProviderDialog = true },
@@ -505,6 +498,7 @@ fun AiSettings(navController: NavController) {
                     if (aiProvider == "Custom") {
                         Material3SettingsItem(
                             icon = painterResource(R.drawable.link),
+                            highlightKey = settingsKey(R.string.ai_base_url),
                             title = { Text(stringResource(R.string.ai_base_url)) },
                             description = { Text(openRouterBaseUrl.ifBlank { stringResource(R.string.not_set) }) },
                             onClick = { showBaseUrlDialog = true },
@@ -541,6 +535,7 @@ fun AiSettings(navController: NavController) {
                         add(
                             Material3SettingsItem(
                                 icon = painterResource(R.drawable.tune),
+                                highlightKey = settingsKey(R.string.ai_deepl_formality),
                                 title = { Text(stringResource(R.string.ai_deepl_formality)) },
                                 description = {
                                     Text(
@@ -559,6 +554,7 @@ fun AiSettings(navController: NavController) {
                         add(
                             Material3SettingsItem(
                                 icon = painterResource(R.drawable.key),
+                                highlightKey = settingsKey(R.string.ai_api_key),
                                 title = { Text(stringResource(R.string.ai_api_key)) },
                                 description = {
                                     Text(
@@ -575,6 +571,7 @@ fun AiSettings(navController: NavController) {
                         add(
                             Material3SettingsItem(
                                 icon = painterResource(R.drawable.discover_tune),
+                                highlightKey = settingsKey(R.string.ai_model),
                                 title = { Text(stringResource(R.string.ai_model)) },
                                 description = { Text(openRouterModel.ifBlank { stringResource(R.string.not_set) }) },
                                 onClick = { showModelDialog = true },
@@ -594,6 +591,7 @@ fun AiSettings(navController: NavController) {
                         add(
                             Material3SettingsItem(
                                 icon = painterResource(R.drawable.translate),
+                                highlightKey = settingsKey(R.string.ai_translation_mode),
                                 title = { Text(stringResource(R.string.ai_translation_mode)) },
                                 description = {
                                     Text(
@@ -619,6 +617,7 @@ fun AiSettings(navController: NavController) {
                         add(
                             Material3SettingsItem(
                                 icon = painterResource(R.drawable.edit),
+                                highlightKey = settingsKey(R.string.ai_system_prompt),
                                 title = { Text(stringResource(R.string.ai_system_prompt)) },
                                 description = {
                                     Text(
@@ -638,6 +637,7 @@ fun AiSettings(navController: NavController) {
                     add(
                         Material3SettingsItem(
                             icon = painterResource(R.drawable.language),
+                            highlightKey = settingsKey(R.string.ai_target_language),
                             title = { Text(stringResource(R.string.ai_target_language)) },
                             description = { Text(LanguageCodeToName[translateLanguage] ?: translateLanguage) },
                             onClick = { showLanguageDialog = true },
@@ -648,17 +648,4 @@ fun AiSettings(navController: NavController) {
 
         Spacer(modifier = Modifier.height(16.dp))
     }
-
-    TopAppBar(
-        colors = pinkTopBarColors(),
-        title = { Text(stringResource(R.string.ai_lyrics_translation)) },
-        navigationIcon = {
-            IconButton(onClick = { navController.navigateUp() }) {
-                Icon(
-                    painterResource(R.drawable.arrow_back),
-                    contentDescription = null,
-                )
-            }
-        },
-    )
 }

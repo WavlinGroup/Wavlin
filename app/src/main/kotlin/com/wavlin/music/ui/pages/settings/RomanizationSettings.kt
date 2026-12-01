@@ -5,6 +5,8 @@
 
 package com.wavlin.music.ui.pages.settings
 
+import com.wavlin.music.ui.kit.SettingsScaffold
+import com.wavlin.music.ui.kit.settingsKey
 import com.wavlin.music.ui.kit.pinkTopBarColors
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -97,16 +99,16 @@ fun RomanizationSettings(
 
     val checkboxesList: MutableList<Material3SettingsItem> = mutableListOf()
 
-    Column(
-        Modifier
-            .windowInsetsPadding(LocalPlayerAwareWindowInsets.current)
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp)
+    SettingsScaffold(
+        title = stringResource(R.string.lyrics_romanize_title),
+        onBack = navController::navigateUp,
+        onBackLongClick = navController::backToMain,
     ) {
         Material3SettingsGroup(
             title = stringResource(R.string.options),
             items = listOf(
                 Material3SettingsItem(
+                    highlightKey = settingsKey(R.string.lyrics_romanize_as_main),
                     title = { Text(stringResource(R.string.lyrics_romanize_as_main)) },
                     trailingContent = {
                         Switch(
@@ -126,6 +128,7 @@ fun RomanizationSettings(
                     icon = painterResource(R.drawable.queue_music)
                 ),
                 Material3SettingsItem(
+                    highlightKey = settingsKey(R.string.line_by_line_option_title),
                     title = { Text(stringResource(R.string.line_by_line_option_title)) },
                     trailingContent = {
                         Switch(
@@ -187,20 +190,4 @@ fun RomanizationSettings(
             items = checkboxesList
         )
     }
-
-    TopAppBar(
-        colors = pinkTopBarColors(),
-        title = { Text(stringResource(R.string.lyrics_romanize_title)) },
-        navigationIcon = {
-            IconButton(
-                onClick = navController::navigateUp,
-                onLongClick = navController::backToMain,
-            ) {
-                Icon(
-                    painterResource(R.drawable.arrow_back),
-                    contentDescription = null,
-                )
-            }
-        }
-    )
 }

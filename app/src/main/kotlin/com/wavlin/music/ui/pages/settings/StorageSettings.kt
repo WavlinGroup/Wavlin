@@ -5,6 +5,8 @@
 
 package com.wavlin.music.ui.pages.settings
 
+import com.wavlin.music.ui.kit.SettingsScaffold
+import com.wavlin.music.ui.kit.settingsKey
 import com.wavlin.music.ui.kit.pinkTopBarColors
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.layout.Column
@@ -281,28 +283,18 @@ fun StorageSettings(
         )
     }
 
-    Column(
-        Modifier
-            .windowInsetsPadding(
-                LocalPlayerAwareWindowInsets.current.only(
-                    WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom,
-                ),
-            ).verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp),
+    SettingsScaffold(
+        title = stringResource(R.string.storage),
+        onBack = navController::navigateUp,
+        onBackLongClick = navController::backToMain,
     ) {
-        Spacer(
-            Modifier.windowInsetsPadding(
-                LocalPlayerAwareWindowInsets.current.only(
-                    WindowInsetsSides.Top,
-                ),
-            ),
-        )
         Material3SettingsGroup(
             title = stringResource(R.string.storage),
             items =
                 listOf(
                     Material3SettingsItem(
                         icon = painterResource(R.drawable.storage),
+                        highlightKey = settingsKey(R.string.downloaded_songs),
                         title = { Text(stringResource(R.string.downloaded_songs)) },
                         description = {
                             Text(text = Formatter.formatShortFileSize(context, downloadCacheSize))
@@ -310,11 +302,13 @@ fun StorageSettings(
                     ),
                     Material3SettingsItem(
                         icon = painterResource(R.drawable.offline),
+                        highlightKey = settingsKey(R.string.view_downloaded_songs),
                         title = { Text(stringResource(R.string.view_downloaded_songs)) },
                         onClick = { navController.navigate("settings/storage/downloads") },
                     ),
                     Material3SettingsItem(
                         icon = painterResource(R.drawable.clear_all),
+                        highlightKey = settingsKey(R.string.clear_all_downloads),
                         title = { Text(stringResource(R.string.clear_all_downloads)) },
                         onClick = {
                             clearDownloads = true
@@ -328,6 +322,7 @@ fun StorageSettings(
             items = listOf(
                 Material3SettingsItem(
                     icon = painterResource(R.drawable.cached),
+                    highlightKey = settingsKey(R.string.enable_song_cache),
                     title = { Text(stringResource(R.string.enable_song_cache)) },
                     description = { Text(stringResource(R.string.enable_song_cache_desc)) },
                     trailingContent = {
@@ -349,6 +344,7 @@ fun StorageSettings(
                 ),
                 Material3SettingsItem(
                     icon = painterResource(R.drawable.cached),
+                    highlightKey = settingsKey(R.string.max_song_cache_size),
                     title = { Text(stringResource(R.string.max_song_cache_size)) },
                     enabled = enableSongCache,
                     description = {
@@ -409,6 +405,7 @@ fun StorageSettings(
                     ),
                     Material3SettingsItem(
                         icon = painterResource(R.drawable.clear_all),
+                        highlightKey = settingsKey(R.string.clear_song_cache),
                         title = { Text(stringResource(R.string.clear_song_cache)) },
                         onClick = {
                             clearCacheDialog = true
@@ -423,6 +420,7 @@ fun StorageSettings(
                 listOf(
                     Material3SettingsItem(
                         icon = painterResource(R.drawable.manage_search),
+                        highlightKey = settingsKey(R.string.max_image_cache_size),
                         title = { Text(stringResource(R.string.max_image_cache_size)) },
                         description = {
                             val imageCacheValues =
@@ -472,6 +470,7 @@ fun StorageSettings(
                     ),
                     Material3SettingsItem(
                         icon = painterResource(R.drawable.clear_all),
+                        highlightKey = settingsKey(R.string.clear_image_cache),
                         title = { Text(stringResource(R.string.clear_image_cache)) },
                         onClick = {
                             clearImageCacheDialog = true
@@ -480,20 +479,4 @@ fun StorageSettings(
                 ),
         )
     }
-
-    TopAppBar(
-        colors = pinkTopBarColors(),
-        title = { Text(stringResource(R.string.storage)) },
-        navigationIcon = {
-            IconButton(
-                onClick = navController::navigateUp,
-                onLongClick = navController::backToMain,
-            ) {
-                Icon(
-                    painterResource(R.drawable.arrow_back),
-                    contentDescription = null,
-                )
-            }
-        },
-    )
 }

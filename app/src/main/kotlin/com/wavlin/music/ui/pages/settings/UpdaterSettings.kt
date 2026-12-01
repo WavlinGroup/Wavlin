@@ -5,6 +5,8 @@
 
 package com.wavlin.music.ui.pages.settings
 
+import com.wavlin.music.ui.kit.SettingsScaffold
+import com.wavlin.music.ui.kit.settingsKey
 import com.wavlin.music.ui.kit.pinkTopBarColors
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -92,25 +94,11 @@ fun UpdaterScreen(
         }
     }
 
-    Column(
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .windowInsetsPadding(
-                    LocalPlayerAwareWindowInsets.current.only(
-                        WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom,
-                    ),
-                ).verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
+    SettingsScaffold(
+        title = stringResource(R.string.updater),
+        onBack = navController::navigateUp,
+        onBackLongClick = navController::backToMain,
     ) {
-        Spacer(
-            Modifier.windowInsetsPadding(
-                LocalPlayerAwareWindowInsets.current.only(
-                    WindowInsetsSides.Top,
-                ),
-            ),
-        )
 
         Spacer(Modifier.height(4.dp))
 
@@ -139,6 +127,7 @@ fun UpdaterScreen(
                 buildList {
                     add(
                         Material3SettingsItem(
+                            highlightKey = settingsKey(R.string.check_for_updates),
                             title = { Text(stringResource(R.string.check_for_updates)) },
                             icon = painterResource(R.drawable.update),
                             trailingContent = {
@@ -154,6 +143,7 @@ fun UpdaterScreen(
                     if (checkForUpdates) {
                         add(
                             Material3SettingsItem(
+                                highlightKey = settingsKey(R.string.update_notifications),
                                 title = { Text(stringResource(R.string.update_notifications)) },
                                 icon = painterResource(R.drawable.notification),
                                 trailingContent = {
@@ -242,20 +232,4 @@ fun UpdaterScreen(
 
         Spacer(Modifier.height(32.dp))
     }
-
-    TopAppBar(
-        colors = pinkTopBarColors(),
-        title = { Text(stringResource(R.string.updater)) },
-        navigationIcon = {
-            IconButton(
-                onClick = navController::navigateUp,
-                onLongClick = navController::backToMain,
-            ) {
-                Icon(
-                    painter = painterResource(R.drawable.arrow_back),
-                    contentDescription = null,
-                )
-            }
-        },
-    )
 }

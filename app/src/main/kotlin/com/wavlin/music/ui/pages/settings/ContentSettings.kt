@@ -5,6 +5,8 @@
 
 package com.wavlin.music.ui.pages.settings
 
+import com.wavlin.music.ui.kit.SettingsScaffold
+import com.wavlin.music.ui.kit.settingsKey
 import com.wavlin.music.ui.kit.pinkTopBarColors
 import android.content.Intent
 import android.os.Build
@@ -703,17 +705,17 @@ fun ContentSettings(
         )
     }
 
-    Column(
-        Modifier
-            .windowInsetsPadding(LocalPlayerAwareWindowInsets.current)
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp),
+    SettingsScaffold(
+        title = stringResource(R.string.content),
+        onBack = navController::navigateUp,
+        onBackLongClick = navController::backToMain,
     ) {
         Material3SettingsGroup(
             title = stringResource(R.string.general),
             items = listOf(
                 Material3SettingsItem(
                     icon = painterResource(R.drawable.language),
+                    highlightKey = settingsKey(R.string.content_language),
                     title = { Text(stringResource(R.string.content_language)) },
                     description = {
                         Text(
@@ -724,6 +726,7 @@ fun ContentSettings(
                 ),
                 Material3SettingsItem(
                     icon = painterResource(R.drawable.location_on),
+                    highlightKey = settingsKey(R.string.content_country),
                     title = { Text(stringResource(R.string.content_country)) },
                     description = {
                         Text(
@@ -734,6 +737,7 @@ fun ContentSettings(
                 ),
                 Material3SettingsItem(
                     icon = painterResource(R.drawable.explicit),
+                    highlightKey = settingsKey(R.string.hide_explicit),
                     title = { Text(stringResource(R.string.hide_explicit)) },
                     trailingContent = {
                         Switch(
@@ -754,6 +758,7 @@ fun ContentSettings(
                 ),
                 Material3SettingsItem(
                     icon = painterResource(R.drawable.slow_motion_video),
+                    highlightKey = settingsKey(R.string.hide_video_songs),
                     title = { Text(stringResource(R.string.hide_video_songs)) },
                     trailingContent = {
                         Switch(
@@ -774,6 +779,7 @@ fun ContentSettings(
                 ),
                 Material3SettingsItem(
                     icon = painterResource(R.drawable.hide_image),
+                    highlightKey = settingsKey(R.string.hide_youtube_shorts),
                     title = { Text(stringResource(R.string.hide_youtube_shorts)) },
                     trailingContent = {
                         Switch(
@@ -802,6 +808,7 @@ fun ContentSettings(
             items = listOf(
                 Material3SettingsItem(
                     icon = painterResource(R.drawable.info),
+                    highlightKey = settingsKey(R.string.show_artist_description),
                     title = { Text(stringResource(R.string.show_artist_description)) },
                     trailingContent = {
                         Switch(
@@ -822,6 +829,7 @@ fun ContentSettings(
                 ),
                 Material3SettingsItem(
                     icon = painterResource(R.drawable.person),
+                    highlightKey = settingsKey(R.string.show_artist_subscriber_count),
                     title = { Text(stringResource(R.string.show_artist_subscriber_count)) },
                     trailingContent = {
                         Switch(
@@ -842,6 +850,7 @@ fun ContentSettings(
                 ),
                 Material3SettingsItem(
                     icon = painterResource(R.drawable.person),
+                    highlightKey = settingsKey(R.string.show_artist_monthly_listeners),
                     title = { Text(stringResource(R.string.show_artist_monthly_listeners)) },
                     trailingContent = {
                         Switch(
@@ -871,6 +880,7 @@ fun ContentSettings(
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                     Material3SettingsItem(
                         icon = painterResource(R.drawable.language),
+                        highlightKey = settingsKey(R.string.app_language),
                         title = { Text(stringResource(R.string.app_language)) },
                         onClick = {
                             context.startActivity(
@@ -884,6 +894,7 @@ fun ContentSettings(
                 } else {
                     Material3SettingsItem(
                         icon = painterResource(R.drawable.language),
+                        highlightKey = settingsKey(R.string.app_language),
                         title = { Text(stringResource(R.string.app_language)) },
                         description = {
                             Text(
@@ -904,6 +915,7 @@ fun ContentSettings(
                 add(
                     Material3SettingsItem(
                         icon = painterResource(R.drawable.wifi_proxy),
+                        highlightKey = settingsKey(R.string.enable_proxy),
                         title = { Text(stringResource(R.string.enable_proxy)) },
                         trailingContent = {
                             Switch(
@@ -927,6 +939,7 @@ fun ContentSettings(
                     add(
                         Material3SettingsItem(
                             icon = painterResource(R.drawable.settings),
+                            highlightKey = settingsKey(R.string.config_proxy),
                             title = { Text(stringResource(R.string.config_proxy)) },
                             onClick = { showProxyConfigurationDialog = true }
                         )
@@ -942,18 +955,21 @@ fun ContentSettings(
             items = listOf(
                 Material3SettingsItem(
                     icon = painterResource(R.drawable.lyrics),
+                    highlightKey = settingsKey(R.string.lyrics_provider_selection),
                     title = { Text(stringResource(R.string.lyrics_provider_selection)) },
                     description = { Text(stringResource(R.string.lyrics_provider_selection_desc)) },
                     onClick = { showProviderSelectionDialog = true }
                 ),
                 Material3SettingsItem(
                     icon = painterResource(R.drawable.lyrics),
+                    highlightKey = settingsKey(R.string.lyrics_provider_priority),
                     title = { Text(stringResource(R.string.lyrics_provider_priority)) },
                     description = { Text(stringResource(R.string.lyrics_provider_priority_desc)) },
                     onClick = { showProviderPriorityDialog = true }
                 ),
                 Material3SettingsItem(
                     icon = painterResource(R.drawable.language_korean_latin),
+                    highlightKey = settingsKey(R.string.lyrics_romanization),
                     title = { Text(stringResource(R.string.lyrics_romanization)) },
                     onClick = { navController.navigate("settings/content/romanization") }
                 )
@@ -967,6 +983,7 @@ fun ContentSettings(
             items = listOf(
                 Material3SettingsItem(
                     icon = painterResource(R.drawable.stats),
+                    highlightKey = settingsKey(R.string.show_most_stats_playlists),
                     title = { Text(stringResource(R.string.show_most_stats_playlists)) },
                     description = { Text(stringResource(R.string.show_most_stats_playlists_desc)) },
                     trailingContent = {
@@ -988,6 +1005,7 @@ fun ContentSettings(
                 ),
                 Material3SettingsItem(
                     icon = painterResource(R.drawable.trending_up),
+                    highlightKey = settingsKey(R.string.show_wrapped_card),
                     title = { Text(stringResource(R.string.show_wrapped_card)) },
                     trailingContent = {
                         Switch(
@@ -1016,6 +1034,7 @@ fun ContentSettings(
             items = listOf(
                 Material3SettingsItem(
                     icon = painterResource(R.drawable.shuffle),
+                    highlightKey = settingsKey(R.string.randomize_home_order),
                     title = { Text(stringResource(R.string.randomize_home_order)) },
                     description = { Text(stringResource(R.string.randomize_home_order_desc)) },
                     trailingContent = {
@@ -1037,12 +1056,14 @@ fun ContentSettings(
                 ),
                 Material3SettingsItem(
                     icon = painterResource(R.drawable.trending_up),
+                    highlightKey = settingsKey(R.string.top_length),
                     title = { Text(stringResource(R.string.top_length)) },
                     description = { Text(lengthTop) },
                     onClick = { showTopLengthDialog = true }
                 ),
                 Material3SettingsItem(
                     icon = painterResource(R.drawable.home_outlined),
+                    highlightKey = settingsKey(R.string.set_quick_picks),
                     title = { Text(stringResource(R.string.set_quick_picks)) },
                     description = {
                         Text(
@@ -1058,22 +1079,6 @@ fun ContentSettings(
         )
         Spacer(modifier = Modifier.height(16.dp))
     }
-
-    TopAppBar(
-        colors = pinkTopBarColors(),
-        title = { Text(stringResource(R.string.content)) },
-        navigationIcon = {
-            IconButton(
-                onClick = navController::navigateUp,
-                onLongClick = navController::backToMain,
-            ) {
-                Icon(
-                    painterResource(R.drawable.arrow_back),
-                    contentDescription = null,
-                )
-            }
-        }
-    )
 }
 
 @Composable

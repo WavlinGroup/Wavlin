@@ -5,6 +5,8 @@
 
 package com.wavlin.music.ui.pages.settings.connections
 
+import com.wavlin.music.ui.kit.SettingsScaffold
+import com.wavlin.music.ui.kit.settingsKey
 import com.wavlin.music.ui.kit.pinkTopBarColors
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -272,23 +274,11 @@ fun LastFMSettings(
         )
     }
 
-    Column(
-        modifier = Modifier
-            .windowInsetsPadding(
-                LocalPlayerAwareWindowInsets.current.only(
-                    WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom
-                )
-            )
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp)
+    SettingsScaffold(
+        title = stringResource(R.string.lastfm_integration),
+        onBack = navController::navigateUp,
+        onBackLongClick = navController::backToMain,
     ) {
-        Spacer(
-            Modifier.windowInsetsPadding(
-                LocalPlayerAwareWindowInsets.current.only(
-                    WindowInsetsSides.Top
-                )
-            )
-        )
 
         // Options section (card-based)
         Material3SettingsGroup(
@@ -326,6 +316,7 @@ fun LastFMSettings(
             title = stringResource(R.string.options),
             items = listOf(
                 Material3SettingsItem(
+                    highlightKey = settingsKey(R.string.enable_scrobbling),
                     title = { Text(stringResource(R.string.enable_scrobbling)) },
                     trailingContent = {
                         Switch(
@@ -347,6 +338,7 @@ fun LastFMSettings(
                     icon = painterResource(R.drawable.queue_music)
                 ),
                 Material3SettingsItem(
+                    highlightKey = settingsKey(R.string.lastfm_now_playing),
                     title = { Text(stringResource(R.string.lastfm_now_playing)) },
                     trailingContent = {
                         Switch(
@@ -368,6 +360,7 @@ fun LastFMSettings(
                     icon = painterResource(R.drawable.play)
                 ),
                 Material3SettingsItem(
+                    highlightKey = settingsKey(R.string.last_fm_send_likes),
                     title = { Text(stringResource(R.string.last_fm_send_likes)) },
                     description = { stringResource(R.string.last_fm_send_likes_description) },
                     trailingContent = {
@@ -593,18 +586,21 @@ fun LastFMSettings(
             title = stringResource(R.string.scrobbling_configuration),
             items = listOf(
                 Material3SettingsItem(
+                    highlightKey = settingsKey(R.string.scrobble_min_track_duration),
                     title = { Text(stringResource(R.string.scrobble_min_track_duration)) },
                     description = { Text(makeTimeString((minTrackDuration * 1000).toLong())) },
                     onClick = { showMinTrackDurationDialog = true },
                     icon = painterResource(R.drawable.timer)
                 ),
                 Material3SettingsItem(
+                    highlightKey = settingsKey(R.string.scrobble_delay_percent),
                     title = { Text(stringResource(R.string.scrobble_delay_percent)) },
                     description = { Text(stringResource(R.string.sensitivity_percentage, (scrobbleDelayPercent * 100).roundToInt())) },
                     onClick = { showScrobbleDelayPercentDialog = true },
                     icon = painterResource(R.drawable.timer)
                 ),
                 Material3SettingsItem(
+                    highlightKey = settingsKey(R.string.scrobble_delay_minutes),
                     title = { Text(stringResource(R.string.scrobble_delay_minutes)) },
                     description = { Text(makeTimeString((scrobbleDelaySeconds * 1000).toLong())) },
                     onClick = { showScrobbleDelaySecondsDialog = true },
@@ -613,20 +609,4 @@ fun LastFMSettings(
             )
         )
     }
-
-    TopAppBar(
-        colors = pinkTopBarColors(),
-        title = { Text(stringResource(R.string.lastfm_integration)) },
-        navigationIcon = {
-            IconButton(
-                onClick = navController::navigateUp,
-                onLongClick = navController::backToMain,
-            ) {
-                Icon(
-                    painterResource(R.drawable.arrow_back),
-                    contentDescription = null,
-                )
-            }
-        }
-    )
 }

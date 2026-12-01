@@ -5,6 +5,8 @@
 
 package com.wavlin.music.ui.pages.settings.connections
 
+import com.wavlin.music.ui.kit.SettingsScaffold
+import com.wavlin.music.ui.kit.settingsKey
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -44,13 +46,12 @@ fun SpotifySettings(
     val authState by viewModel.authState.collectAsStateWithLifecycle()
     val accountName by viewModel.accountName.collectAsStateWithLifecycle()
 
-    Column(
-        Modifier
-            .windowInsetsPadding(LocalPlayerAwareWindowInsets.current)
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+    SettingsScaffold(
+        title = stringResource(R.string.spotify_integration),
+        onBack = navController::navigateUp,
+        onBackLongClick = navController::backToMain,
     ) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(
             stringResource(R.string.spotify_integration_description),
             style = MaterialTheme.typography.bodyMedium,
@@ -70,15 +71,6 @@ fun SpotifySettings(
                 OutlinedButton(onClick = viewModel::logout) { Text(stringResource(R.string.spotify_disconnect)) }
             }
         }
+        }
     }
-
-    TopAppBar(
-        colors = pinkTopBarColors(),
-        title = { Text(stringResource(R.string.spotify_integration)) },
-        navigationIcon = {
-            IconButton(onClick = navController::navigateUp, onLongClick = navController::backToMain) {
-                Icon(painterResource(R.drawable.arrow_back), contentDescription = null)
-            }
-        },
-    )
 }

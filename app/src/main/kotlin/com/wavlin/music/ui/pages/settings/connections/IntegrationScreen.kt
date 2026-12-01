@@ -5,6 +5,8 @@
 
 package com.wavlin.music.ui.pages.settings.connections
 
+import com.wavlin.music.ui.kit.SettingsScaffold
+import com.wavlin.music.ui.kit.settingsKey
 import com.wavlin.music.ui.kit.pinkTopBarColors
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
@@ -32,11 +34,10 @@ import com.wavlin.music.ui.support.backToMain
 fun IntegrationScreen(
     navController: NavController
 ) {
-    Column(
-        Modifier
-            .windowInsetsPadding(LocalPlayerAwareWindowInsets.current)
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp),
+    SettingsScaffold(
+        title = stringResource(R.string.integrations),
+        onBack = navController::navigateUp,
+        onBackLongClick = navController::backToMain,
     ) {
         IntegrationCard(
             title = stringResource(R.string.general),
@@ -61,20 +62,4 @@ fun IntegrationScreen(
             )
         )
     }
-
-    TopAppBar(
-        colors = pinkTopBarColors(),
-        title = { Text(stringResource(R.string.integrations)) },
-        navigationIcon = {
-            IconButton(
-                onClick = navController::navigateUp,
-                onLongClick = navController::backToMain,
-            ) {
-                Icon(
-                    painterResource(R.drawable.arrow_back),
-                    contentDescription = null,
-                )
-            }
-        }
-    )
 }

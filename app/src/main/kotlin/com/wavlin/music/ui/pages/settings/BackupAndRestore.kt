@@ -5,6 +5,8 @@
 
 package com.wavlin.music.ui.pages.settings
 
+import com.wavlin.music.ui.kit.SettingsScaffold
+import com.wavlin.music.ui.kit.settingsKey
 import com.wavlin.music.ui.kit.pinkTopBarColors
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -161,25 +163,18 @@ fun BackupAndRestore(
             }
         }
 
-    Column(
-        Modifier
-            .windowInsetsPadding(LocalPlayerAwareWindowInsets.current.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom))
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp),
+    SettingsScaffold(
+        title = stringResource(R.string.backup_restore),
+        onBack = navController::navigateUp,
+        onBackLongClick = navController::backToMain,
     ) {
-        Spacer(
-            Modifier.windowInsetsPadding(
-                LocalPlayerAwareWindowInsets.current.only(
-                    WindowInsetsSides.Top,
-                ),
-            ),
-        )
 
         val appName = stringResource(R.string.app_name)
         Material3SettingsGroup(
             items =
                 listOf(
                     Material3SettingsItem(
+                        highlightKey = settingsKey(R.string.action_backup),
                         title = { Text(stringResource(R.string.action_backup)) },
                         icon = painterResource(R.drawable.backup),
                         onClick = {
@@ -192,6 +187,7 @@ fun BackupAndRestore(
                         },
                     ),
                     Material3SettingsItem(
+                        highlightKey = settingsKey(R.string.action_restore),
                         title = { Text(stringResource(R.string.action_restore)) },
                         icon = painterResource(R.drawable.restore),
                         onClick = {
@@ -199,6 +195,7 @@ fun BackupAndRestore(
                         },
                     ),
                     Material3SettingsItem(
+                        highlightKey = settingsKey(R.string.import_online),
                         title = { Text(stringResource(R.string.import_online)) },
                         icon = painterResource(R.drawable.playlist_add),
                         onClick = {
@@ -206,6 +203,7 @@ fun BackupAndRestore(
                         },
                     ),
                     Material3SettingsItem(
+                        highlightKey = settingsKey(R.string.import_csv),
                         title = { Text(stringResource(R.string.import_csv)) },
                         icon = painterResource(R.drawable.playlist_add),
                         onClick = {
@@ -217,22 +215,6 @@ fun BackupAndRestore(
                 ),
         )
     }
-
-    TopAppBar(
-        colors = pinkTopBarColors(),
-        title = { Text(stringResource(R.string.backup_restore)) },
-        navigationIcon = {
-            IconButton(
-                onClick = navController::navigateUp,
-                onLongClick = navController::backToMain,
-            ) {
-                Icon(
-                    painterResource(R.drawable.arrow_back),
-                    contentDescription = null,
-                )
-            }
-        },
-    )
 
     AddToPlaylistDialogOnline(
         isVisible = showChoosePlaylistDialogOnline,

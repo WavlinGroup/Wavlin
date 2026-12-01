@@ -5,6 +5,8 @@
 
 package com.wavlin.music.ui.pages.settings
 
+import com.wavlin.music.ui.kit.SettingsScaffold
+import com.wavlin.music.ui.kit.settingsKey
 import com.wavlin.music.ui.kit.pinkTopBarColors
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -134,29 +136,18 @@ fun PrivacySettings(
         )
     }
 
-    Column(
-        Modifier
-            .windowInsetsPadding(
-                LocalPlayerAwareWindowInsets.current.only(
-                    WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom
-                )
-            )
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp)
+    SettingsScaffold(
+        title = stringResource(R.string.privacy),
+        onBack = navController::navigateUp,
+        onBackLongClick = navController::backToMain,
     ) {
-        Spacer(
-            Modifier.windowInsetsPadding(
-                LocalPlayerAwareWindowInsets.current.only(
-                    WindowInsetsSides.Top
-                )
-            )
-        )
 
         Material3SettingsGroup(
             title = stringResource(R.string.listen_history),
             items = listOf(
                 Material3SettingsItem(
                     icon = painterResource(R.drawable.history),
+                    highlightKey = settingsKey(R.string.pause_listen_history),
                     title = { Text(stringResource(R.string.pause_listen_history)) },
                     trailingContent = {
                         Switch(
@@ -177,6 +168,7 @@ fun PrivacySettings(
                 ),
                 Material3SettingsItem(
                     icon = painterResource(R.drawable.delete_history),
+                    highlightKey = settingsKey(R.string.clear_listen_history),
                     title = { Text(stringResource(R.string.clear_listen_history)) },
                     onClick = { showClearListenHistoryDialog = true }
                 )
@@ -190,6 +182,7 @@ fun PrivacySettings(
             items = listOf(
                 Material3SettingsItem(
                     icon = painterResource(R.drawable.search_off),
+                    highlightKey = settingsKey(R.string.pause_search_history),
                     title = { Text(stringResource(R.string.pause_search_history)) },
                     trailingContent = {
                         Switch(
@@ -210,6 +203,7 @@ fun PrivacySettings(
                 ),
                 Material3SettingsItem(
                     icon = painterResource(R.drawable.clear_all),
+                    highlightKey = settingsKey(R.string.clear_search_history),
                     title = { Text(stringResource(R.string.clear_search_history)) },
                     onClick = { showClearSearchHistoryDialog = true }
                 )
@@ -223,6 +217,7 @@ fun PrivacySettings(
             items = listOf(
                 Material3SettingsItem(
                     icon = painterResource(R.drawable.screenshot),
+                    highlightKey = settingsKey(R.string.disable_screenshot),
                     title = { Text(stringResource(R.string.disable_screenshot)) },
                     description = { Text(stringResource(R.string.disable_screenshot_desc)) },
                     trailingContent = {
@@ -246,20 +241,4 @@ fun PrivacySettings(
         )
         Spacer(modifier = Modifier.height(16.dp))
     }
-
-    TopAppBar(
-        colors = pinkTopBarColors(),
-        title = { Text(stringResource(R.string.privacy)) },
-        navigationIcon = {
-            IconButton(
-                onClick = navController::navigateUp,
-                onLongClick = navController::backToMain,
-            ) {
-                Icon(
-                    painterResource(R.drawable.arrow_back),
-                    contentDescription = null,
-                )
-            }
-        }
-    )
 }

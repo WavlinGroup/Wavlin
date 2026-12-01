@@ -1,5 +1,7 @@
 package com.wavlin.music.ui.pages.settings.connections
 
+import com.wavlin.music.ui.kit.SettingsScaffold
+import com.wavlin.music.ui.kit.settingsKey
 import com.wavlin.music.ui.kit.pinkTopBarColors
 import android.app.Activity
 import android.content.Intent
@@ -241,21 +243,11 @@ fun DiscordSettings(
         DiscordRpcManager.notifySettingsChanged()
     }
 
-    Column(
-        modifier =
-            Modifier
-                .windowInsetsPadding(
-                    LocalPlayerAwareWindowInsets.current.only(
-                        WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom,
-                    ),
-                ).verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp),
+    SettingsScaffold(
+        title = stringResource(R.string.discord_integration),
+        onBack = navController::navigateUp,
+        onBackLongClick = navController::backToMain,
     ) {
-        Spacer(
-            Modifier.windowInsetsPadding(
-                LocalPlayerAwareWindowInsets.current.only(WindowInsetsSides.Top),
-            ),
-        )
 
         AnimatedVisibility(visible = !infoDismissed) {
             Card(
@@ -503,6 +495,7 @@ fun DiscordSettings(
             items =
                 listOf(
                     Material3SettingsItem(
+                        highlightKey = settingsKey(R.string.enable_discord_rpc),
                         title = { Text(stringResource(R.string.enable_discord_rpc)) },
                         trailingContent = {
                             Switch(
@@ -524,6 +517,7 @@ fun DiscordSettings(
                         onClick = { if (isLoggedIn) onDiscordRPCChange(!discordRPC) },
                     ),
                     Material3SettingsItem(
+                        highlightKey = settingsKey(R.string.discord_advanced_mode),
                         title = { Text(stringResource(R.string.discord_advanced_mode)) },
                         description = { Text(stringResource(R.string.discord_advanced_mode_description)) },
                         trailingContent = {
@@ -569,21 +563,25 @@ fun DiscordSettings(
                     items =
                         listOf(
                             Material3SettingsItem(
+                                highlightKey = settingsKey(R.string.discord_activity_type),
                                 title = { Text(stringResource(R.string.discord_activity_type)) },
                                 description = { Text(activityTypeLabel) },
                                 onClick = { showActivityTypeDialog = true },
                             ),
                             Material3SettingsItem(
+                                highlightKey = settingsKey(R.string.discord_activity_name),
                                 title = { Text(stringResource(R.string.discord_activity_name)) },
                                 description = { Text(activityName.ifEmpty { "(default)" }) },
                                 onClick = { showActivityNameDialog = true },
                             ),
                             Material3SettingsItem(
+                                highlightKey = settingsKey(R.string.discord_state),
                                 title = { Text(stringResource(R.string.discord_state)) },
                                 description = { Text(stateTemplate) },
                                 onClick = { showStateDialog = true },
                             ),
                             Material3SettingsItem(
+                                highlightKey = settingsKey(R.string.discord_details),
                                 title = { Text(stringResource(R.string.discord_details)) },
                                 description = { Text(detailsTemplate) },
                                 onClick = { showDetailsDialog = true },
@@ -599,6 +597,7 @@ fun DiscordSettings(
                         buildList {
                             add(
                                 Material3SettingsItem(
+                                    highlightKey = settingsKey(R.string.discord_enable_button_1),
                                     title = { Text(stringResource(R.string.discord_enable_button_1)) },
                                     trailingContent = {
                                         Switch(
@@ -642,6 +641,7 @@ fun DiscordSettings(
                             }
                             add(
                                 Material3SettingsItem(
+                                    highlightKey = settingsKey(R.string.discord_enable_button_2),
                                     title = { Text(stringResource(R.string.discord_enable_button_2)) },
                                     trailingContent = {
                                         Switch(
@@ -693,6 +693,7 @@ fun DiscordSettings(
                     items =
                         listOf(
                             Material3SettingsItem(
+                                highlightKey = settingsKey(R.string.discord_status),
                                 title = { Text(stringResource(R.string.discord_status)) },
                                 description = { Text(userStatusLabel) },
                                 onClick = { showUserStatusDialog = true },
@@ -884,22 +885,6 @@ fun DiscordSettings(
             },
         )
     }
-
-    TopAppBar(
-        colors = pinkTopBarColors(),
-        title = { Text(stringResource(R.string.discord_integration)) },
-        navigationIcon = {
-            IconButton(
-                onClick = navController::navigateUp,
-                onLongClick = navController::backToMain,
-            ) {
-                Icon(
-                    painterResource(R.drawable.arrow_back),
-                    contentDescription = null,
-                )
-            }
-        },
-    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
