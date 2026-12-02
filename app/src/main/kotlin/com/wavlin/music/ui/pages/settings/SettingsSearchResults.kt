@@ -5,7 +5,6 @@
 
 package com.wavlin.music.ui.pages.settings
 
-import androidx.compose.foundation.shape.CircleShape
 import com.wavlin.music.ui.kit.LocalReduceGlass
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -122,11 +121,11 @@ private fun SettingsSearchResultRow(
         Box(
             Modifier
                 .size(40.dp)
-                .clip(CircleShape)
-                .background(scheme.onSurface.copy(alpha = 0.10f)),
+                .clip(RoundedCornerShape(14.dp))
+                .background(scheme.primary.copy(alpha = 0.16f)),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(painterResource(R.drawable.settings), contentDescription = null, tint = scheme.onSurface, modifier = Modifier.size(20.dp))
+            Icon(painterResource(R.drawable.settings), contentDescription = null, tint = scheme.primary, modifier = Modifier.size(20.dp))
         }
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
