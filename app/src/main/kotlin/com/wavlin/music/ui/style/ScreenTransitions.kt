@@ -8,8 +8,6 @@ package com.wavlin.music.ui.style
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.CubicBezierEasing
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -61,17 +59,11 @@ object WavlinTransitions {
     )
 
     /** @param direction 1 when the target tab is right of the current one, -1 when it is left. */
-    // The old tab fades out first and the new one fades in right after, so the two pages never show through each other.
-    private const val TabFadeOutMs = 90
-    private const val TabFadeInMs = 210
-    private val tabFadeOut = tween<Float>(TabFadeOutMs, easing = LinearEasing)
-    private val tabFadeIn = tween<Float>(TabFadeInMs, delayMillis = TabFadeOutMs, easing = LinearOutSlowInEasing)
-
     fun tabEnter(direction: Int): EnterTransition =
-        slideInHorizontally(slide) { direction * it / 6 } + fadeIn(tabFadeIn)
+        slideInHorizontally(slide) { direction * it / 6 } + fadeIn(WavlinMotion.screenEnter())
 
     fun tabExit(direction: Int): ExitTransition =
-        slideOutHorizontally(slide) { -direction * it / 6 } + fadeOut(tabFadeOut)
+        slideOutHorizontally(slide) { -direction * it / 6 } + fadeOut(WavlinMotion.screenExit())
 
     fun pushEnter(): EnterTransition =
         slideInHorizontally(slide) { it / 5 } + fadeIn(WavlinMotion.screenEnter())
