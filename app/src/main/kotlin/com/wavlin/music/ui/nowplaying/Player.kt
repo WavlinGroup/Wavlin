@@ -269,11 +269,6 @@ fun BottomSheetPlayer(
     var isFullScreen by rememberSaveable {
         mutableStateOf(false)
     }
-
-    // Full screen belongs to the lyrics view. If lyrics close while it is on, the title and controls stay hidden over the bare cover.
-    LaunchedEffect(showInlineLyrics) {
-        if (!showInlineLyrics) isFullScreen = false
-    }
     var showInlineQueue by rememberSaveable { mutableStateOf(false) }
     // Portrait with the new design shows the queue inside the player; other layouts keep the queue sheet.
     val queueInPlayer =
