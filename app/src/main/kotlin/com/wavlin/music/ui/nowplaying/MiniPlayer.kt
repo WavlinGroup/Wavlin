@@ -407,9 +407,13 @@ private fun NewMiniPlayer(
 
                                     if (shouldChangeSong) {
                                         if (currentOffset > 0 && canSkipPrevious) {
-                                            playerConnection.player.seekToPreviousMediaItem()
+                                            if (!playerConnection.crossfadeSkip(forward = false)) {
+                                                playerConnection.player.seekToPreviousMediaItem()
+                                            }
                                         } else if (currentOffset <= 0 && canSkipNext) {
-                                            playerConnection.player.seekToNext()
+                                            if (!playerConnection.crossfadeSkip(forward = true)) {
+                                                playerConnection.player.seekToNext()
+                                            }
                                         }
                                     }
                                     coroutineScope.launch {

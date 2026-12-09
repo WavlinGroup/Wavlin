@@ -85,7 +85,7 @@ private fun MusicService.playFromQueue(row: QueueRow) {
     if (row.index >= player.mediaItemCount || player.getMediaItemAt(row.index).mediaId != row.mediaId) return
     val cast = castConnectionHandler
     if (cast?.isCasting?.value == true && cast.navigateToMediaIfInQueue(row.mediaId)) return
-    player.seekToDefaultPosition(row.index)
+    if (!crossfadeToIndex(row.index)) player.seekToDefaultPosition(row.index)
     if (cast?.isCasting?.value != true) {
         player.prepare()
         player.playWhenReady = true
