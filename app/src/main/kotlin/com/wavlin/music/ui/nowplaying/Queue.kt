@@ -658,9 +658,11 @@ fun Queue(
                                                                     playerConnection.player.seekToDefaultPosition(window.firstPeriodIndex)
                                                                 }
                                                             } else {
-                                                                playerConnection.player.seekToDefaultPosition(
-                                                                    window.firstPeriodIndex,
-                                                                )
+                                                                if (!playerConnection.crossfadeToIndex(window.firstPeriodIndex)) {
+                                                                    playerConnection.player.seekToDefaultPosition(
+                                                                        window.firstPeriodIndex,
+                                                                    )
+                                                                }
                                                                 playerConnection.player.playWhenReady = true
                                                             }
                                                         }

@@ -41,6 +41,7 @@ import androidx.core.net.toUri
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.Format
+import androidx.media3.common.ForwardingPlayer
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.PlaybackParameters
@@ -753,7 +754,7 @@ class MusicService :
         }
         mediaSession =
             MediaLibrarySession
-                .Builder(this, player, mediaLibrarySessionCallback)
+                .Builder(this, CrossfadeSessionPlayer(player), mediaLibrarySessionCallback)
                 .setSessionActivity(
                     PendingIntent.getActivity(
                         this,
@@ -1063,7 +1064,7 @@ class MusicService :
                 sleepTimer?.player = newPlayer
 
                 try {
-                    mediaSession?.let { (it as MediaSession).player = newPlayer }
+                    mediaSession?.let { (it as MediaSession).player = CrossfadeSessionPlayer(newPlayer) }
                 } catch (e: Exception) {
                     Timber.tag(TAG).e(e, "Failed to swap player in MediaSession")
                 }
@@ -1891,9 +1892,12 @@ class MusicService :
         }
         originalQueueSize = 0
         if (queue.preloadItem != null) {
-            player.setMediaItem(queue.preloadItem!!.toMediaItem())
-            player.prepare()
-            player.playWhenReady = playWhenReady
+            val preloadMediaItem = queue.preloadItem!!.toMediaItem()
+            if (!(playWhenReady && crossfadeIntoQueue(listOf(preloadMediaItem), 0, 0L))) {
+                player.setMediaItem(preloadMediaItem)
+                player.prepare()
+                player.playWhenReady = playWhenReady
+            }
         }
         scope.launch(SilentHandler) {
             val initialStatus =
@@ -1922,19 +1926,14 @@ class MusicService :
                     ),
                 )
             } else {
-                player.setMediaItems(
-                    initialStatus.items,
-                    if (initialStatus.mediaItemIndex >
-                        0
-                    ) {
-                        initialStatus.mediaItemIndex
-                    } else {
-                        0
-                    },
-                    initialStatus.position,
-                )
-                player.prepare()
-                player.playWhenReady = playWhenReady
+                val startIndex = if (initialStatus.mediaItemIndex > 0) initialStatus.mediaItemIndex else 0
+                val crossfaded =
+                    playWhenReady && crossfadeIntoQueue(initialStatus.items, startIndex, initialStatus.position)
+                if (!crossfaded) {
+                    player.setMediaItems(initialStatus.items, startIndex, initialStatus.position)
+                    player.prepare()
+                    player.playWhenReady = playWhenReady
+                }
             }
 
             if (player.shuffleModeEnabled) {
@@ -4445,12 +4444,13 @@ class MusicService :
             }
 
             MusicWidgetReceiver.ACTION_NEXT -> {
-                player.seekToNext()
+                if (!crossfadeSkip(forward = true)) player.seekToNext()
                 updateWidgetUI(player.isPlaying)
             }
 
             MusicWidgetReceiver.ACTION_PREVIOUS -> {
-                player.seekToPrevious()
+                // Within the first seconds a previous press goes to the previous track, later it restarts this one.
+                if (!(player.currentPosition <= 3000L && crossfadeSkip(forward = false))) player.seekToPrevious()
                 updateWidgetUI(player.isPlaying)
             }
 
@@ -4861,8 +4861,6 @@ class MusicService :
     private fun startCrossfade() {
         if (isCrossfading) return
 
-        playerNormalizationProcessors.values.forEach { it.enabled = false }
-
         // Preserve player state before creating the secondary player
         // Use runBlocking to ensure we get the correct state from DataStore
         val savedRepeatMode = runBlocking { dataStore.get(RepeatModeKey, REPEAT_MODE_OFF) }
@@ -4877,22 +4875,45 @@ class MusicService :
             }
         if (targetIndex == C.INDEX_UNSET) return
 
-        secondaryPlayer = createExoPlayer()
-        secondaryPlayer!!.addListener(secondaryPlayerListener)
-        val secPlayer = secondaryPlayer!!
+        val items = List(player.mediaItemCount) { player.getMediaItemAt(it) }
+        crossfadeInto(
+            items = items,
+            targetIndex = targetIndex,
+            startPositionMs = 0L,
+            repeatMode = savedRepeatMode,
+            shuffleEnabled = savedShuffleEnabled,
+            fadeMs = crossfadeDuration.toLong(),
+            transitionReason = Player.MEDIA_ITEM_TRANSITION_REASON_AUTO,
+        )
+    }
 
-        val itemCount = player.mediaItemCount
-        val items = mutableListOf<MediaItem>()
-        for (i in 0 until itemCount) {
-            items.add(player.getMediaItemAt(i))
-        }
+    /**
+     * Starts the incoming track silently on a second player, swaps it in and fades the playing track out while it fades in.
+     * Returns false, with nothing changed, when the fade could not start.
+     */
+    private fun crossfadeInto(
+        items: List<MediaItem>,
+        targetIndex: Int,
+        startPositionMs: Long,
+        repeatMode: Int,
+        shuffleEnabled: Boolean,
+        fadeMs: Long,
+        transitionReason: Int,
+    ): Boolean {
+        if (isCrossfading || items.isEmpty() || targetIndex !in items.indices) return false
+
+        playerNormalizationProcessors.values.forEach { it.enabled = false }
+
+        val secPlayer = createExoPlayer()
+        secondaryPlayer = secPlayer
+        secPlayer.addListener(secondaryPlayerListener)
 
         secPlayer.setMediaItems(items)
-        secPlayer.seekTo(targetIndex, 0)
+        secPlayer.seekTo(targetIndex, startPositionMs)
         secPlayer.volume = 0f
 
-        secPlayer.repeatMode = savedRepeatMode
-        secPlayer.shuffleModeEnabled = savedShuffleEnabled
+        secPlayer.repeatMode = repeatMode
+        secPlayer.shuffleModeEnabled = shuffleEnabled
 
         try {
             secPlayer.prepare()
@@ -4902,18 +4923,92 @@ class MusicService :
             playerNormalizationProcessors.remove(secPlayer)
             secPlayer.release()
             secondaryPlayer = null
-            return
+            return false
         }
 
-        performCrossfadeSwap()
+        performCrossfadeSwap(fadeMs, transitionReason)
 
-        if (savedShuffleEnabled) {
+        if (shuffleEnabled) {
             val shufflePlaylistFirst = dataStore.get(ShufflePlaylistFirstKey, false)
             applyShuffleOrder(player.currentMediaItemIndex, player.mediaItemCount, shufflePlaylistFirst)
         }
+        return true
     }
 
-    private fun performCrossfadeSwap() {
+    private fun canCrossfadeManually(): Boolean {
+        if (!::player.isInitialized || !crossfadeEnabled || crossfadeDuration <= 0f || isCrossfading) return false
+        if (castConnectionHandler?.isCasting?.value == true) return false
+        return player.isPlaying && player.playbackState == Player.STATE_READY && player.currentMediaItem != null
+    }
+
+    /** Full fade length, shortened so the fade ends before the playing track does; below the minimum a plain cut is used. */
+    private fun manualCrossfadeMs(): Long {
+        val full = crossfadeDuration.toLong()
+        val duration = player.duration
+        if (duration == C.TIME_UNSET) return full
+        val remaining = duration - player.currentPosition
+        return minOf(full, remaining - MANUAL_CROSSFADE_TAIL_MS)
+    }
+
+    /**
+     * Manual next or previous with a crossfade. Returns true when the skip was handled; false means the caller should
+     * skip the normal way (crossfade off, nothing playing, casting, no neighbour, or too little of the track left).
+     */
+    fun crossfadeSkip(forward: Boolean): Boolean {
+        if (!canCrossfadeManually()) return false
+        val timeline = player.currentTimeline
+        if (timeline.isEmpty) return false
+        // A manual skip ignores repeat-one, like the player's own seekToNext.
+        val repeat = if (player.repeatMode == REPEAT_MODE_ONE) REPEAT_MODE_OFF else player.repeatMode
+        val current = player.currentMediaItemIndex
+        val target =
+            if (forward) {
+                timeline.getNextWindowIndex(current, repeat, player.shuffleModeEnabled)
+            } else {
+                timeline.getPreviousWindowIndex(current, repeat, player.shuffleModeEnabled)
+            }
+        if (target == C.INDEX_UNSET) return false
+        return crossfadeToIndex(target)
+    }
+
+    /** Jumps to another item of the current queue with a crossfade; false means nothing changed. */
+    fun crossfadeToIndex(index: Int): Boolean {
+        if (!canCrossfadeManually()) return false
+        if (index !in 0 until player.mediaItemCount || index == player.currentMediaItemIndex) return false
+        val fadeMs = manualCrossfadeMs()
+        if (fadeMs < MIN_MANUAL_CROSSFADE_MS) return false
+        val items = List(player.mediaItemCount) { player.getMediaItemAt(it) }
+        return crossfadeInto(
+            items = items,
+            targetIndex = index,
+            startPositionMs = 0L,
+            repeatMode = player.repeatMode,
+            shuffleEnabled = player.shuffleModeEnabled,
+            fadeMs = fadeMs,
+            transitionReason = Player.MEDIA_ITEM_TRANSITION_REASON_SEEK,
+        )
+    }
+
+    /** Replaces the queue with a crossfade from the playing track into [items]; false means nothing changed. */
+    private fun crossfadeIntoQueue(items: List<MediaItem>, index: Int, positionMs: Long): Boolean {
+        if (!canCrossfadeManually()) return false
+        val fadeMs = manualCrossfadeMs()
+        if (fadeMs < MIN_MANUAL_CROSSFADE_MS) return false
+        return crossfadeInto(
+            items = items,
+            targetIndex = index,
+            startPositionMs = positionMs,
+            repeatMode = player.repeatMode,
+            shuffleEnabled = player.shuffleModeEnabled,
+            fadeMs = fadeMs,
+            transitionReason = Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED,
+        )
+    }
+
+    private fun performCrossfadeSwap(
+        fadeMs: Long = crossfadeDuration.toLong(),
+        transitionReason: Int = Player.MEDIA_ITEM_TRANSITION_REASON_AUTO,
+    ) {
         isCrossfading = true
         val nextPlayer = secondaryPlayer ?: return
         val currentPlayer = player
@@ -4949,7 +5044,7 @@ class MusicService :
         sleepTimer?.player = player
 
         try {
-            mediaSession?.let { (it as MediaSession).player = player }
+            mediaSession?.let { (it as MediaSession).player = CrossfadeSessionPlayer(player) }
         } catch (e: Exception) {
             timber.log.Timber.e(e, "Failed to swap player in MediaSession")
         }
@@ -4963,7 +5058,7 @@ class MusicService :
         // `this` attached as a listener, so its real transition into this item never
         // reached onMediaItemTransition. Re-fire it manually now that the swap is done
         // so metadata recovery, cache marking, scrobbling, and normalization all run.
-        onMediaItemTransition(player.currentMediaItem, Player.MEDIA_ITEM_TRANSITION_REASON_AUTO)
+        onMediaItemTransition(player.currentMediaItem, transitionReason)
 
         val previousAudioSessionId = fadingPlayer?.audioSessionId ?: C.AUDIO_SESSION_ID_UNSET
 
@@ -4971,7 +5066,7 @@ class MusicService :
 
         crossfadeJob =
             scope.launch {
-                val duration = crossfadeDuration.toLong()
+                val duration = fadeMs
                 val steps = (duration / 100L).toInt().coerceIn(20, 100)
                 val stepTime = duration / steps
                 val startVolume =
@@ -5032,6 +5127,34 @@ class MusicService :
         }
     }
 
+    /**
+     * What notification, lock screen and headset buttons talk to. A skip or a pick from the queue goes through the
+     * crossfade first and falls back to the wrapped player's own behaviour.
+     */
+    private inner class CrossfadeSessionPlayer(
+        delegate: Player,
+    ) : ForwardingPlayer(delegate) {
+        override fun seekToNext() {
+            if (!crossfadeSkip(forward = true)) super.seekToNext()
+        }
+
+        override fun seekToNextMediaItem() {
+            if (!crossfadeSkip(forward = true)) super.seekToNextMediaItem()
+        }
+
+        override fun seekToPrevious() {
+            if (!(currentPosition <= 3000L && crossfadeSkip(forward = false))) super.seekToPrevious()
+        }
+
+        override fun seekToPreviousMediaItem() {
+            if (!crossfadeSkip(forward = false)) super.seekToPreviousMediaItem()
+        }
+
+        override fun seekToDefaultPosition(mediaItemIndex: Int) {
+            if (!crossfadeToIndex(mediaItemIndex)) super.seekToDefaultPosition(mediaItemIndex)
+        }
+    }
+
     companion object {
         const val ACTION_ALARM_TRIGGER = "com.wavlin.music.action.ALARM_TRIGGER"
         const val EXTRA_ALARM_ID = "extra_alarm_id"
@@ -5061,6 +5184,8 @@ class MusicService :
         private const val MIN_GAIN_MB = -1500 // Minimum gain in millibels (-15 dB)
 
         private const val TAG = "MusicService"
+        private const val MIN_MANUAL_CROSSFADE_MS = 400L
+        private const val MANUAL_CROSSFADE_TAIL_MS = 300L
 
         @Volatile
         var isRunning = false

@@ -410,12 +410,22 @@ class PlayerConnection(
         }
     }
 
+    /** Skips with a crossfade when it can; false means the caller should skip the normal way. */
+    fun crossfadeSkip(forward: Boolean): Boolean = service.crossfadeSkip(forward)
+
+    /** Jumps to a queue item with a crossfade when it can; false means the caller should seek the normal way. */
+    fun crossfadeToIndex(index: Int): Boolean = service.crossfadeToIndex(index)
+
     fun seekToNext() {
         try {
             // When casting, use Cast skip instead of local player
             val castHandler = service.castConnectionHandler
             if (castHandler?.isCasting?.value == true) {
                 castHandler.skipToNext()
+                return
+            }
+            if (service.crossfadeSkip(forward = true)) {
+                onSkipNext?.invoke()
                 return
             }
             player.seekToNext()
@@ -450,7 +460,11 @@ class PlayerConnection(
                 player.playWhenReady = true
                 onRestartSong?.invoke()
             } else {
-                // Otherwise go to previous media item
+                // Otherwise go to previous media item, crossfading into it when crossfade is on
+                if (service.crossfadeSkip(forward = false)) {
+                    onSkipPrevious?.invoke()
+                    return
+                }
                 player.seekToPreviousMediaItem()
                 if (player.playbackState == Player.STATE_IDLE || player.playbackState == Player.STATE_ENDED) {
                     player.prepare()

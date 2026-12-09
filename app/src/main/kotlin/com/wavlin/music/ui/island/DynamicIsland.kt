@@ -1126,7 +1126,10 @@ private fun MusicService.skip(forward: Boolean) {
         if (forward) cast.skipToNext() else cast.skipToPrevious()
         return
     }
-    if (forward) player.seekToNext() else player.seekToPrevious()
+    val crossfaded = if (forward) crossfadeSkip(forward = true) else player.currentPosition <= 3000L && crossfadeSkip(forward = false)
+    if (!crossfaded) {
+        if (forward) player.seekToNext() else player.seekToPrevious()
+    }
     player.prepare()
     player.playWhenReady = true
 }
