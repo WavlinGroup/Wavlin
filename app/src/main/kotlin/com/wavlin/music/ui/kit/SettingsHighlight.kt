@@ -70,12 +70,16 @@ fun Modifier.settingsHighlight(key: String?): Modifier {
     val color = MaterialTheme.colorScheme.primary
     val matches = SettingsHighlight.pending == key
     LaunchedEffect(key, matches) {
-        if (!matches) return@LaunchedEffect
-        delay(OpenSettleMs)
-        placement.coords?.let { scroll?.reveal(it, density) }
-        repeat(2) {
-            flash.animateTo(1f, tween(260))
-            flash.animateTo(0f, tween(420))
+        if (matches) {
+            delay(OpenSettleMs)
+            val target = placement.coords
+            if (target != null && scroll != null) {
+                scroll.reveal(target, density)
+            }
+            for (pulse in 0 until 2) {
+                flash.animateTo(1f, tween(260))
+                flash.animateTo(0f, tween(420))
+            }
         }
     }
     return this
