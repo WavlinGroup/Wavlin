@@ -443,6 +443,8 @@ class MusicService :
     private var secondaryPlayer: ExoPlayer? = null
     private var fadingPlayer: ExoPlayer? = null
     private var isCrossfading = false
+    private var wasPlayingBeforeChange = false
+    private var manualFadeListener: Player.Listener? = null
     private var crossfadeJob: Job? = null
     private val _crossfadeState = MutableStateFlow<CrossfadeState>(CrossfadeState.Idle)
     val crossfadeState: kotlinx.coroutines.flow.StateFlow<CrossfadeState> = _crossfadeState.asStateFlow()
@@ -2788,6 +2790,21 @@ class MusicService :
         events: Player.Events,
     ) {
         if (events.containsAny(
+                Player.EVENT_IS_PLAYING_CHANGED,
+                Player.EVENT_PLAYBACK_STATE_CHANGED,
+                Player.EVENT_PLAY_WHEN_READY_CHANGED,
+            )
+        ) {
+            if (player.isPlaying) {
+                wasPlayingBeforeChange = true
+            } else if (!player.playWhenReady ||
+                player.playbackState == Player.STATE_IDLE ||
+                player.playbackState == Player.STATE_ENDED
+            ) {
+                wasPlayingBeforeChange = false
+            }
+        }
+        if (events.containsAny(
                 Player.EVENT_PLAYBACK_STATE_CHANGED,
                 Player.EVENT_PLAY_WHEN_READY_CHANGED,
             )
@@ -4825,6 +4842,123 @@ class MusicService :
         if (reason == Player.DISCONTINUITY_REASON_SEEK) {
             scheduleCrossfade()
         }
+        if (reason == Player.DISCONTINUITY_REASON_SEEK || reason == Player.DISCONTINUITY_REASON_REMOVE) {
+            val outgoing = oldPosition.mediaItem
+            val incoming = newPosition.mediaItem
+            if (outgoing != null && incoming != null && outgoing.mediaId != incoming.mediaId) {
+                maybeStartManualCrossfade(outgoing, oldPosition.positionMs)
+            }
+        }
+    }
+
+    /**
+     * Crossfade for a manual song change (next, previous, queue tap, new queue).
+     * The main player already jumped to the new song, so the old song is replayed on a short-lived
+     * player from where it stopped and faded out while the main player fades in.
+     */
+    private fun maybeStartManualCrossfade(
+        outgoing: MediaItem,
+        outgoingPositionMs: Long,
+    ) {
+        if (!crossfadeEnabled || crossfadeDuration <= 0f) return
+        if (isCrossfading || !wasPlayingBeforeChange || !player.playWhenReady) return
+        if (castConnectionHandler?.isCasting?.value == true) return
+        if (outgoingPositionMs < 500L) return
+        val targetVolume = player.volume
+        if (targetVolume <= 0f) return
+
+        val outPlayer =
+            try {
+                createExoPlayer()
+            } catch (e: Exception) {
+                Timber.tag(TAG).e(e, "Failed to create player for manual crossfade")
+                return
+            }
+
+        isCrossfading = true
+        fadingPlayer = outPlayer
+        outPlayer.volume = 0f
+        player.volume = 0f
+        try {
+            outPlayer.setMediaItem(outgoing, outgoingPositionMs)
+            outPlayer.prepare()
+            outPlayer.playWhenReady = true
+        } catch (e: Exception) {
+            Timber.tag(TAG).e(e, "Failed to prepare outgoing player for manual crossfade")
+            finishManualCrossfade(targetVolume)
+            return
+        }
+
+        val pauseSync =
+            object : Player.Listener {
+                override fun onPlayWhenReadyChanged(
+                    playWhenReady: Boolean,
+                    reason: Int,
+                ) {
+                    if (playWhenReady) fadingPlayer?.play() else fadingPlayer?.pause()
+                }
+            }
+        manualFadeListener = pauseSync
+        player.addListener(pauseSync)
+
+        val outgoingId = outgoing.mediaId
+        val incomingId = player.currentMediaItem?.mediaId
+        _crossfadeState.value = CrossfadeState.Fading(outgoingId, incomingId, 0f)
+
+        crossfadeJob?.cancel()
+        crossfadeJob =
+            scope.launch {
+                // Wait for the new song to start. A pause keeps both players waiting.
+                var waitedMs = 0L
+                while (isActive && !player.isPlaying) {
+                    if (player.playWhenReady) {
+                        if (waitedMs >= 8000L) break
+                        waitedMs += 50L
+                    }
+                    delay(50)
+                }
+
+                val outgoingReady = outPlayer.playbackState == Player.STATE_READY
+                val remainingMs =
+                    if (outPlayer.duration == C.TIME_UNSET) Long.MAX_VALUE else outPlayer.duration - outPlayer.currentPosition
+                val fadeMs = minOf(crossfadeDuration.toLong(), remainingMs)
+                if (!isActive || !player.isPlaying || !outgoingReady || fadeMs < 300L) {
+                    finishManualCrossfade(targetVolume)
+                    return@launch
+                }
+
+                val steps = (fadeMs / 100L).toInt().coerceIn(10, 100)
+                val stepTime = fadeMs / steps
+                for (i in 0..steps) {
+                    if (!isActive) break
+                    while (!player.isPlaying && isActive) {
+                        delay(100)
+                    }
+                    val progress = i / steps.toFloat()
+                    _crossfadeState.value = CrossfadeState.Fading(outgoingId, incomingId, progress)
+                    val fadeIn = 1.0f - (1.0f - progress) * (1.0f - progress)
+                    val fadeOut = (1.0f - progress) * (1.0f - progress)
+                    try {
+                        player.volume = targetVolume * fadeIn
+                        outPlayer.volume = targetVolume * fadeOut
+                    } catch (e: Exception) {
+                        break
+                    }
+                    delay(stepTime)
+                }
+                finishManualCrossfade(targetVolume)
+            }
+    }
+
+    private fun finishManualCrossfade(targetVolume: Float) {
+        manualFadeListener?.let { player.removeListener(it) }
+        manualFadeListener = null
+        try {
+            fadingPlayer?.volume = 0f
+            player.volume = targetVolume
+        } catch (e: Exception) {
+        }
+        cleanupCrossfade()
     }
 
     private fun scheduleCrossfade() {
