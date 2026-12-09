@@ -331,62 +331,6 @@ private fun LinkTile(
     }
 }
 
-@Composable
-private fun CollaboratorTile(
-    person: Contributor,
-    onOpenProfile: () -> Unit,
-    onOpenSponsor: (() -> Unit)?,
-) {
-    val cs = MaterialTheme.colorScheme
-    val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
-    val reduce = LocalReduceGlass.current
-    val scale by animateFloatAsState(
-        targetValue = if (pressed && !reduce) 0.97f else 1f,
-        animationSpec = spring(dampingRatio = 0.6f, stiffness = 500f),
-        label = "collaboratorPress",
-    )
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-            }
-            .wavlinPanel(RoundedCornerShape(26.dp), cs.surfaceContainerLow.copy(alpha = 0.62f))
-            .clickable(interactionSource = interaction, indication = null, onClick = onOpenProfile)
-            .padding(horizontal = 16.dp, vertical = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        ContributorAvatar(
-            avatarUrl = person.avatarUrl,
-            avatarRes = person.avatarRes,
-            sizeDp = 52,
-            contentDescription = person.name,
-        )
-        Spacer(Modifier.width(14.dp))
-        Column(Modifier.weight(1f)) {
-            Text(
-                text = person.name,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                text = stringResource(person.roleRes),
-                style = MaterialTheme.typography.bodyMedium,
-                color = cs.onSurfaceVariant,
-            )
-        }
-        if (onOpenSponsor != null) {
-            FilledTonalIconButton(onClick = onOpenSponsor, modifier = Modifier.size(44.dp)) {
-                Icon(painterResource(R.drawable.favorite), contentDescription = null, modifier = Modifier.size(20.dp))
-            }
-        }
-    }
-}
-
 /** Build and device details for bug reports; tapping the card copies them as plain text. */
 @Composable
 private fun AppInfoCard(onCopied: () -> Unit) {
@@ -701,27 +645,6 @@ fun AboutScreen(
             Spacer(Modifier.height(28.dp))
 
             Staggered(3) {
-                Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text(
-                        text = stringResource(R.string.credits_collaborators_section).uppercase(Locale.getDefault()),
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.Bold,
-                        color = cs.onSurfaceVariant,
-                        modifier = Modifier.padding(start = 8.dp),
-                    )
-                    collaborators.forEach { person ->
-                        CollaboratorTile(
-                            person = person,
-                            onOpenProfile = { uriHandler.openUri(person.githubUrl) },
-                            onOpenSponsor = person.sponsorUrl?.let { url -> { uriHandler.openUri(url) } },
-                        )
-                    }
-                }
-            }
-
-            Spacer(Modifier.height(28.dp))
-
-            Staggered(4) {
                 AppInfoCard(
                     onCopied = {
                         coroutineScope.launch { snackbarHostState.showSnackbar(copiedStr) }
