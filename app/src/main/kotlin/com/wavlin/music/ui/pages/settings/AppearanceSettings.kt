@@ -1093,6 +1093,10 @@ fun AppearanceSettings(
             )
         }
 
+        MiniPlayerStylePreviewCard(style = miniPlayerBackground)
+
+        Spacer(modifier = Modifier.height(12.dp))
+
         Material3SettingsGroup(
             title = stringResource(id = R.string.mini_player),
             items =
@@ -1183,10 +1187,6 @@ fun AppearanceSettings(
         Spacer(modifier = Modifier.height(27.dp))
 
         var showSensitivityDialog by rememberSaveable { mutableStateOf(false) }
-
-        MiniPlayerStylePreviewCard(style = miniPlayerBackground)
-
-        Spacer(modifier = Modifier.height(12.dp))
 
         Material3SettingsGroup(
             title = stringResource(R.string.player),

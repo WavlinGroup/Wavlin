@@ -292,18 +292,6 @@ fun PlayerSettings(
         onBackLongClick = navController::backToMain,
     ) {
 
-        CrossfadePreviewCard(enabled = crossfadeEnabled, seconds = crossfadeDuration)
-
-        Spacer(modifier = Modifier.height(12.dp))
-
-        LoudnessPreviewCard(enabled = audioNormalization, level = loudnessLevel)
-
-        Spacer(modifier = Modifier.height(12.dp))
-
-        SkipSilencePreviewCard(enabled = skipSilence, instant = skipSilenceInstant)
-
-        Spacer(modifier = Modifier.height(12.dp))
-
         Material3SettingsGroup(
             title = stringResource(R.string.player),
             items = buildList {
@@ -344,6 +332,17 @@ fun PlayerSettings(
                     },
                     onClick = { onLosslessStreamingEnabledChange(!losslessStreamingEnabled) }
                 ))
+            }
+        )
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        CrossfadePreviewCard(enabled = crossfadeEnabled, seconds = crossfadeDuration)
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        Material3SettingsGroup(
+            items = buildList {
                 add(Material3SettingsItem(
                     icon = painterResource(R.drawable.linear_scale),
                     highlightKey = settingsKey(R.string.crossfade),
@@ -406,21 +405,17 @@ fun PlayerSettings(
                         onClick = { onCrossfadeGaplessChange(!crossfadeGapless) }
                     ))
                 }
-                add(Material3SettingsItem(
-                    icon = painterResource(R.drawable.history),
-                    highlightKey = settingsKey(R.string.history_duration),
-                    title = { Text(stringResource(R.string.history_duration)) },
-                    description = {
-                        Column {
-                            Text(historyDuration.roundToInt().toString())
-                            Slider(
-                                value = historyDuration,
-                                onValueChange = onHistoryDurationChange,
-                                valueRange = 1f..100f
-                            )
-                        }
-                    }
-                ))
+            }
+        )
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        SkipSilencePreviewCard(enabled = skipSilence, instant = skipSilenceInstant)
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        Material3SettingsGroup(
+            items = buildList {
                 add(Material3SettingsItem(
                     icon = painterResource(R.drawable.fast_forward),
                     highlightKey = settingsKey(R.string.skip_silence),
@@ -445,28 +440,6 @@ fun PlayerSettings(
                 ))
                 add(Material3SettingsItem(
                     icon = painterResource(R.drawable.skip_next),
-                    highlightKey = settingsKey(R.string.double_tap_to_skip_next),
-                    title = { Text(stringResource(R.string.double_tap_to_skip_next)) },
-                    description = { Text(stringResource(R.string.double_tap_to_skip_next_desc)) },
-                    trailingContent = {
-                        Switch(
-                            checked = doubleTapToSkipNext,
-                            onCheckedChange = onDoubleTapToSkipNextChange,
-                            thumbContent = {
-                                Icon(
-                                    painter = painterResource(
-                                        id = if (doubleTapToSkipNext) R.drawable.check else R.drawable.close
-                                    ),
-                                    contentDescription = null,
-                                    modifier = Modifier.size(SwitchDefaults.IconSize)
-                                )
-                            }
-                        )
-                    },
-                    onClick = { onDoubleTapToSkipNextChange(!doubleTapToSkipNext) }
-                ))
-                add(Material3SettingsItem(
-                    icon = painterResource(R.drawable.skip_next),
                     highlightKey = settingsKey(R.string.skip_silence_instant),
                     title = { Text(stringResource(R.string.skip_silence_instant)) },
                     description = { Text(stringResource(R.string.skip_silence_instant_desc)) },
@@ -488,6 +461,17 @@ fun PlayerSettings(
                     },
                     onClick = { if (skipSilence) onSkipSilenceInstantChange(!skipSilenceInstant) }
                 ))
+            }
+        )
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        LoudnessPreviewCard(enabled = audioNormalization, level = loudnessLevel)
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        Material3SettingsGroup(
+            items = buildList {
                 add(Material3SettingsItem(
                     icon = painterResource(R.drawable.volume_up),
                     highlightKey = settingsKey(R.string.audio_normalization),
@@ -520,6 +504,50 @@ fun PlayerSettings(
                         onClick = { showLoudnessLevelDialog = true }
                     ))
                 }
+            }
+        )
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        Material3SettingsGroup(
+            items = buildList {
+                add(Material3SettingsItem(
+                    icon = painterResource(R.drawable.history),
+                    highlightKey = settingsKey(R.string.history_duration),
+                    title = { Text(stringResource(R.string.history_duration)) },
+                    description = {
+                        Column {
+                            Text(historyDuration.roundToInt().toString())
+                            Slider(
+                                value = historyDuration,
+                                onValueChange = onHistoryDurationChange,
+                                valueRange = 1f..100f
+                            )
+                        }
+                    }
+                ))
+                add(Material3SettingsItem(
+                    icon = painterResource(R.drawable.skip_next),
+                    highlightKey = settingsKey(R.string.double_tap_to_skip_next),
+                    title = { Text(stringResource(R.string.double_tap_to_skip_next)) },
+                    description = { Text(stringResource(R.string.double_tap_to_skip_next_desc)) },
+                    trailingContent = {
+                        Switch(
+                            checked = doubleTapToSkipNext,
+                            onCheckedChange = onDoubleTapToSkipNextChange,
+                            thumbContent = {
+                                Icon(
+                                    painter = painterResource(
+                                        id = if (doubleTapToSkipNext) R.drawable.check else R.drawable.close
+                                    ),
+                                    contentDescription = null,
+                                    modifier = Modifier.size(SwitchDefaults.IconSize)
+                                )
+                            }
+                        )
+                    },
+                    onClick = { onDoubleTapToSkipNextChange(!doubleTapToSkipNext) }
+                ))
                 add(Material3SettingsItem(
                     icon = painterResource(R.drawable.graphic_eq),
                     highlightKey = settingsKey(R.string.audio_offload),
