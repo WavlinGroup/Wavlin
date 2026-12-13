@@ -5,6 +5,8 @@
 
 package com.wavlin.music.ui.pages.settings
 
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -331,6 +333,52 @@ private fun LinkTile(
     }
 }
 
+@Composable
+private fun CommunityTile(
+    iconRes: Int,
+    title: String,
+    tint: Color,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
+    val cs = MaterialTheme.colorScheme
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val reduce = LocalReduceGlass.current
+    val scale by animateFloatAsState(
+        targetValue = if (pressed && !reduce) 0.95f else 1f,
+        animationSpec = spring(dampingRatio = 0.6f, stiffness = 500f),
+        label = "communityTilePress",
+    )
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+        modifier = modifier
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
+            .wavlinPanel(RoundedCornerShape(26.dp), cs.surfaceContainerLow.copy(alpha = 0.62f))
+            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
+            .padding(vertical = 18.dp, horizontal = 8.dp),
+    ) {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier.size(48.dp).clip(CircleShape).background(tint.copy(alpha = 0.18f)),
+        ) {
+            Icon(painterResource(iconRes), contentDescription = null, tint = tint, modifier = Modifier.size(24.dp))
+        }
+        Text(
+            text = title,
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.SemiBold,
+            textAlign = TextAlign.Center,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
 /** Build and device details for bug reports; tapping the card copies them as plain text. */
 @Composable
 private fun AppInfoCard(onCopied: () -> Unit) {
@@ -382,26 +430,35 @@ private fun AppInfoCard(onCopied: () -> Unit) {
                 modifier = Modifier.size(20.dp),
             )
         }
-        rows.forEach { (label, value) ->
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(
-                    text = label,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = cs.onSurfaceVariant,
-                    modifier = Modifier.weight(0.4f),
-                )
-                Text(
-                    text = value,
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.weight(0.6f),
-                )
+        rows.chunked(2).forEach { pair ->
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                pair.forEach { (label, value) ->
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(cs.onSurface.copy(alpha = 0.06f))
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                    ) {
+                        Text(
+                            text = label,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = cs.onSurfaceVariant,
+                        )
+                        Text(
+                            text = value,
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
+                }
+                if (pair.size < 2) Spacer(Modifier.weight(1f))
             }
         }
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class, ExperimentalLayoutApi::class)
 @Composable
 fun AboutScreen(
     navController: NavController,
@@ -427,73 +484,71 @@ fun AboutScreen(
             modifier = Modifier.fillMaxWidth(),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(8.dp))
 
-            // App header: centered logo tile over a soft gradient wash
+            // Header: logo on the left, name and badges on the right, over a soft gradient wash
             Staggered(0) {
-                ElevatedCard(
-                    shape = RoundedCornerShape(36.dp),
-                    modifier = Modifier.fillMaxWidth().wavlinPanel(RoundedCornerShape(36.dp), cs.surfaceContainerLow.copy(alpha = 0.62f)),
-                    colors = CardDefaults.elevatedCardColors(
-                        containerColor = if (com.wavlin.music.ui.style.LocalWavlinLayout.current) Color.Transparent else cs.surfaceContainerLow,
-                    ),
-                    elevation = CardDefaults.elevatedCardElevation(
-                        defaultElevation = if (com.wavlin.music.ui.style.LocalWavlinLayout.current) 0.dp else 1.dp,
-                    ),
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .background(
-                                Brush.verticalGradient(
-                                    listOf(cs.primaryContainer.copy(alpha = 0.6f), Color.Transparent),
+                val heroShape = RoundedCornerShape(32.dp)
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .wavlinPanel(heroShape, cs.surfaceContainerLow.copy(alpha = 0.62f))
+                        .clip(heroShape)
+                        .background(
+                            Brush.linearGradient(
+                                listOf(
+                                    cs.primaryContainer.copy(alpha = 0.55f),
+                                    cs.tertiaryContainer.copy(alpha = 0.28f),
+                                    Color.Transparent,
                                 ),
                             ),
+                        ),
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.fillMaxWidth().padding(22.dp),
                     ) {
-                        Column(
+                        val reduceMotion = LocalReduceGlass.current
+                        val breathe by rememberInfiniteTransition(label = "aboutLogo").animateFloat(
+                            initialValue = 1f,
+                            targetValue = if (reduceMotion) 1f else 1.05f,
+                            animationSpec = infiniteRepeatable(tween(2600, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+                            label = "aboutLogoScale",
+                        )
+                        Box(
                             modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(top = 28.dp, bottom = 26.dp, start = 24.dp, end = 24.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
+                                .size(88.dp)
+                                .graphicsLayer {
+                                    scaleX = breathe
+                                    scaleY = breathe
+                                }
+                                .clip(RoundedCornerShape(28.dp))
+                                .background(cs.surface.copy(alpha = 0.75f)),
+                            contentAlignment = Alignment.Center,
                         ) {
-                            val reduceMotion = LocalReduceGlass.current
-                            val breathe by rememberInfiniteTransition(label = "aboutLogo").animateFloat(
-                                initialValue = 1f,
-                                targetValue = if (reduceMotion) 1f else 1.045f,
-                                animationSpec = infiniteRepeatable(tween(2600, easing = FastOutSlowInEasing), RepeatMode.Reverse),
-                                label = "aboutLogoScale",
+                            Image(
+                                painter = painterResource(R.drawable.wavlin_logo),
+                                contentDescription = stringResource(R.string.wavlin),
+                                modifier = Modifier.size(62.dp),
                             )
-                            Box(
-                                modifier = Modifier
-                                    .size(108.dp)
-                                    .graphicsLayer {
-                                        scaleX = breathe
-                                        scaleY = breathe
-                                    }
-                                    .clip(RoundedCornerShape(32.dp))
-                                    .background(cs.surface.copy(alpha = 0.75f)),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Image(
-                                    painter = painterResource(R.drawable.wavlin_logo),
-                                    contentDescription = stringResource(R.string.wavlin),
-                                    modifier = Modifier.size(76.dp),
-                                )
-                            }
-                            Spacer(Modifier.height(18.dp))
+                        }
+                        Spacer(Modifier.width(18.dp))
+                        Column(Modifier.weight(1f)) {
                             val wavlinName = stringResource(R.string.wavlin)
                                 .lowercase(Locale.getDefault())
                                 .replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale.getDefault()) else it.toString() }
                             Text(
                                 text = wavlinName,
-                                style = MaterialTheme.typography.displaySmall,
+                                style = MaterialTheme.typography.headlineLarge,
                                 fontWeight = FontWeight.Black,
                                 color = cs.onSurface,
                                 letterSpacing = (-0.5).sp,
-                                textAlign = TextAlign.Center,
                             )
-                            Spacer(Modifier.height(12.dp))
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Spacer(Modifier.height(10.dp))
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
                                 InfoChip(BuildConfig.VERSION_NAME, cs.primary.copy(alpha = 0.14f), cs.primary)
                                 InfoChip(
                                     BuildConfig.ARCHITECTURE.uppercase(),
@@ -509,102 +564,20 @@ fun AboutScreen(
                 }
             }
 
-            Spacer(Modifier.height(20.dp))
+            Spacer(Modifier.height(16.dp))
 
-            // Lead developer: gradient banner with the avatar overlapping its bottom edge
+            // Build and device facts as tiles; tapping copies them for a bug report
             Staggered(1) {
-                ElevatedCard(
-                    shape = RoundedCornerShape(36.dp),
-                    modifier = Modifier.fillMaxWidth().wavlinPanel(RoundedCornerShape(36.dp), cs.surfaceContainerLow.copy(alpha = 0.62f)),
-                    colors = CardDefaults.elevatedCardColors(
-                        containerColor = if (com.wavlin.music.ui.style.LocalWavlinLayout.current) Color.Transparent else cs.surfaceContainerLow,
-                    ),
-                    elevation = CardDefaults.elevatedCardElevation(
-                        defaultElevation = if (com.wavlin.music.ui.style.LocalWavlinLayout.current) 0.dp else 1.dp,
-                    ),
-                ) {
-                    Box(modifier = Modifier.fillMaxWidth()) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(100.dp)
-                                .background(
-                                    Brush.linearGradient(
-                                        listOf(cs.primary.copy(alpha = 0.55f), cs.tertiary.copy(alpha = 0.5f)),
-                                    ),
-                                ),
-                        )
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(top = 36.dp, bottom = 24.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                        ) {
-                            var leadClickCount by remember(leadDeveloper.name) { mutableIntStateOf(0) }
-                            ContributorAvatar(
-                                avatarUrl = leadDeveloper.avatarUrl,
-                                avatarRes = leadDeveloper.avatarRes,
-                                sizeDp = 128,
-                                contentDescription = leadDeveloper.name,
-                                plain = true,
-                                onClick = {
-                                    handleEasterEggClick(
-                                        clickCount = leadClickCount,
-                                        favoriteSongVideoId = leadDeveloper.favoriteSongVideoId,
-                                        coroutineScope = coroutineScope,
-                                        snackbarHostState = snackbarHostState,
-                                        playerConnection = playerConnection,
-                                        wannaPlayStr = wannaPlayStr,
-                                        yeahStr = yeahStr,
-                                        onCountUpdate = { leadClickCount = it },
-                                    )
-                                },
-                            )
-                            Spacer(Modifier.height(14.dp))
-                            Text(
-                                text = leadDeveloper.name,
-                                style = MaterialTheme.typography.headlineMedium,
-                                fontWeight = FontWeight.Black,
-                                color = cs.onSurface,
-                                letterSpacing = (-0.5).sp,
-                            )
-                            Text(
-                                text = stringResource(R.string.credits_lead_developer),
-                                style = MaterialTheme.typography.titleMedium,
-                                color = cs.primary,
-                                fontWeight = FontWeight.SemiBold,
-                            )
-                            Spacer(Modifier.height(20.dp))
-                            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                                SocialCircle(R.drawable.language) { uriHandler.openUri("https://wavlin.cc") }
-                                SocialCircle(R.drawable.github) { uriHandler.openUri(leadDeveloper.githubUrl) }
-                                SocialCircle(R.drawable.instagram) { uriHandler.openUri("https://www.instagram.com/mostafaalagamy") }
-                            }
-                            Spacer(Modifier.height(18.dp))
-                            Button(
-                                onClick = { uriHandler.openUri("https://ko-fi.com/zenkaidev") },
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 24.dp)
-                                    .height(54.dp),
-                                shape = RoundedCornerShape(20.dp),
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = cs.primary,
-                                    contentColor = cs.onPrimary,
-                                ),
-                            ) {
-                                Icon(painterResource(R.drawable.kofi), contentDescription = null, tint = Color.Unspecified, modifier = Modifier.size(width = 26.dp, height = 21.dp))
-                                Spacer(Modifier.width(12.dp))
-                                Text(stringResource(R.string.buy_mo_a_coffee), fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
-                            }
-                        }
-                    }
-                }
+                AppInfoCard(
+                    onCopied = {
+                        coroutineScope.launch { snackbarHostState.showSnackbar(copiedStr) }
+                    },
+                )
             }
 
-            Spacer(Modifier.height(28.dp))
+            Spacer(Modifier.height(24.dp))
 
-            // Community & info as link tiles instead of a settings list
+            // Community and info: three equal tiles
             Staggered(2) {
                 Column(modifier = Modifier.fillMaxWidth()) {
                     Text(
@@ -615,41 +588,103 @@ fun AboutScreen(
                         modifier = Modifier.padding(start = 8.dp, bottom = 10.dp),
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        LinkTile(
+                        CommunityTile(
                             iconRes = R.drawable.telegram,
                             title = stringResource(R.string.credits_telegram),
                             tint = Color(0xFF2AABEE),
-                            modifier = Modifier.weight(1f).fillMaxHeight(),
+                            modifier = Modifier.weight(1f),
                             onClick = { uriHandler.openUri(communityLinks[0].url) },
                         )
-                        LinkTile(
+                        CommunityTile(
                             iconRes = R.drawable.github,
                             title = stringResource(R.string.credits_view_repo),
-                            tint = Color(0xFF24292F),
-                            modifier = Modifier.weight(1f).fillMaxHeight(),
+                            tint = cs.onSurface,
+                            modifier = Modifier.weight(1f),
                             onClick = { uriHandler.openUri(communityLinks[1].url) },
                         )
+                        CommunityTile(
+                            iconRes = R.drawable.info,
+                            title = stringResource(R.string.credits_license_name),
+                            tint = Color(0xFF2EAD5B),
+                            modifier = Modifier.weight(1f),
+                            onClick = { uriHandler.openUri(communityLinks[2].url) },
+                        )
                     }
-                    Spacer(Modifier.height(12.dp))
-                    LinkTile(
-                        iconRes = R.drawable.info,
-                        title = stringResource(R.string.credits_license_name),
-                        description = stringResource(R.string.credits_license_desc),
-                        tint = Color(0xFF2EAD5B),
-                        modifier = Modifier.fillMaxWidth(),
-                        onClick = { uriHandler.openUri(communityLinks[2].url) },
-                    )
                 }
             }
 
-            Spacer(Modifier.height(28.dp))
+            Spacer(Modifier.height(24.dp))
 
+            // Lead developer: compact card, avatar beside the name, links and support below
             Staggered(3) {
-                AppInfoCard(
-                    onCopied = {
-                        coroutineScope.launch { snackbarHostState.showSnackbar(copiedStr) }
-                    },
-                )
+                val devShape = RoundedCornerShape(32.dp)
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .wavlinPanel(devShape, cs.surfaceContainerLow.copy(alpha = 0.62f))
+                        .padding(20.dp),
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        var leadClickCount by remember(leadDeveloper.name) { mutableIntStateOf(0) }
+                        ContributorAvatar(
+                            avatarUrl = leadDeveloper.avatarUrl,
+                            avatarRes = leadDeveloper.avatarRes,
+                            sizeDp = 76,
+                            contentDescription = leadDeveloper.name,
+                            plain = true,
+                            onClick = {
+                                handleEasterEggClick(
+                                    clickCount = leadClickCount,
+                                    favoriteSongVideoId = leadDeveloper.favoriteSongVideoId,
+                                    coroutineScope = coroutineScope,
+                                    snackbarHostState = snackbarHostState,
+                                    playerConnection = playerConnection,
+                                    wannaPlayStr = wannaPlayStr,
+                                    yeahStr = yeahStr,
+                                    onCountUpdate = { leadClickCount = it },
+                                )
+                            },
+                        )
+                        Spacer(Modifier.width(16.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                text = leadDeveloper.name,
+                                style = MaterialTheme.typography.headlineSmall,
+                                fontWeight = FontWeight.Black,
+                                color = cs.onSurface,
+                                letterSpacing = (-0.5).sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(
+                                text = stringResource(R.string.credits_lead_developer),
+                                style = MaterialTheme.typography.titleSmall,
+                                color = cs.primary,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(16.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        SocialCircle(R.drawable.language) { uriHandler.openUri("https://wavlin.cc") }
+                        SocialCircle(R.drawable.github) { uriHandler.openUri(leadDeveloper.githubUrl) }
+                        SocialCircle(R.drawable.instagram) { uriHandler.openUri("https://www.instagram.com/mostafaalagamy") }
+                    }
+                    Spacer(Modifier.height(16.dp))
+                    Button(
+                        onClick = { uriHandler.openUri("https://ko-fi.com/zenkaidev") },
+                        modifier = Modifier.fillMaxWidth().height(52.dp),
+                        shape = RoundedCornerShape(20.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = cs.primary,
+                            contentColor = cs.onPrimary,
+                        ),
+                    ) {
+                        Icon(painterResource(R.drawable.kofi), contentDescription = null, tint = Color.Unspecified, modifier = Modifier.size(24.dp))
+                        Spacer(Modifier.width(12.dp))
+                        Text(stringResource(R.string.buy_mo_a_coffee), fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
+                    }
+                }
             }
 
             Spacer(Modifier.height(40.dp))
