@@ -5,6 +5,9 @@
 
 package com.wavlin.music.ui.pages.collection
 
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
@@ -51,7 +54,7 @@ import com.wavlin.music.ui.kit.LocalReduceGlass
 import com.wavlin.music.ui.kit.rememberLoopPhase
 import com.wavlin.music.ui.kit.staggeredReveal
 
-/** Two cards per row for the library sections, each showing how much is in it when that is known. */
+/** One scrolling row of pills for the library sections, each with its item count when known. Keeps the top of the page short. */
 @Composable
 fun LibraryHubGrid(
     categories: List<LibraryCategory>,
@@ -59,34 +62,28 @@ fun LibraryHubGrid(
     onSelect: (LibraryFilter) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Column(
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-        modifier = modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+    LazyRow(
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        modifier = modifier.fillMaxWidth(),
     ) {
-        categories.chunked(2).forEachIndexed { rowIndex, rowItems ->
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
-                rowItems.forEachIndexed { column, category ->
-                    LibraryHubCard(
-                        category = category,
-                        count = counts[category.filter],
-                        index = rowIndex * 2 + column,
-                        onClick = { onSelect(category.filter) },
-                        modifier = Modifier.weight(1f),
-                    )
-                }
-                if (rowItems.size < 2) Spacer(Modifier.weight(1f))
-            }
+        itemsIndexed(categories, key = { _, category -> category.filter.name }) { index, category ->
+            LibraryHubChip(
+                category = category,
+                count = counts[category.filter],
+                index = index,
+                onClick = { onSelect(category.filter) },
+            )
         }
     }
 }
 
 @Composable
-private fun LibraryHubCard(
+private fun LibraryHubChip(
     category: LibraryCategory,
     count: Int?,
     index: Int,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier,
 ) {
     val cs = MaterialTheme.colorScheme
     val (start, end) =
@@ -99,14 +96,16 @@ private fun LibraryHubCard(
     val pressed by interaction.collectIsPressedAsState()
     val reduce = LocalReduceGlass.current
     val scale by animateFloatAsState(
-        targetValue = if (pressed && !reduce) 0.96f else 1f,
+        targetValue = if (pressed && !reduce) 0.95f else 1f,
         animationSpec = spring(dampingRatio = 0.6f, stiffness = 500f),
         label = "libraryHubPress",
     )
-    val shape = RoundedCornerShape(26.dp)
-    Box(
-        modifier = modifier
-            .height(112.dp)
+    val shape = RoundedCornerShape(28.dp)
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        modifier = Modifier
+            .height(56.dp)
             .staggeredReveal(index)
             .graphicsLayer {
                 scaleX = scale
@@ -114,54 +113,37 @@ private fun LibraryHubCard(
             }
             .clip(shape)
             .background(Brush.linearGradient(listOf(start.copy(alpha = 0.9f), end.copy(alpha = 0.72f))))
-            .clickable(interactionSource = interaction, indication = null, onClick = onClick),
+            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
+            .padding(start = 10.dp, end = 16.dp),
     ) {
-        Icon(
-            painter = painterResource(category.iconRes),
-            contentDescription = null,
-            tint = cs.onPrimaryContainer.copy(alpha = 0.1f),
-            modifier = Modifier.align(Alignment.BottomEnd).offset(x = 16.dp, y = 16.dp).size(96.dp),
-        )
-        Column(
-            verticalArrangement = Arrangement.SpaceBetween,
-            modifier = Modifier.fillMaxSize().padding(14.dp),
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier.size(36.dp).clip(CircleShape).background(cs.onPrimaryContainer.copy(alpha = 0.14f)),
         ) {
-            Row(
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier.size(40.dp).clip(CircleShape).background(cs.onPrimaryContainer.copy(alpha = 0.14f)),
-                ) {
-                    Icon(
-                        painter = painterResource(category.iconRes),
-                        contentDescription = null,
-                        tint = cs.onPrimaryContainer,
-                        modifier = Modifier.size(22.dp),
-                    )
-                }
-                if (count != null) {
-                    Text(
-                        text = count.toString(),
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.Bold,
-                        color = cs.onPrimaryContainer,
-                        modifier = Modifier
-                            .clip(CircleShape)
-                            .background(cs.onPrimaryContainer.copy(alpha = 0.14f))
-                            .padding(horizontal = 10.dp, vertical = 3.dp),
-                    )
-                }
-            }
+            Icon(
+                painter = painterResource(category.iconRes),
+                contentDescription = null,
+                tint = cs.onPrimaryContainer,
+                modifier = Modifier.size(20.dp),
+            )
+        }
+        Text(
+            text = category.label,
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.Bold,
+            color = cs.onPrimaryContainer,
+            maxLines = 1,
+        )
+        if (count != null) {
             Text(
-                text = category.label,
-                style = MaterialTheme.typography.titleMedium,
+                text = count.toString(),
+                style = MaterialTheme.typography.labelMedium,
                 fontWeight = FontWeight.Bold,
                 color = cs.onPrimaryContainer,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .background(cs.onPrimaryContainer.copy(alpha = 0.14f))
+                    .padding(horizontal = 8.dp, vertical = 2.dp),
             )
         }
     }
@@ -195,8 +177,8 @@ fun LibraryVinylCard(
     val shape = RoundedCornerShape(26.dp)
     Box(
         modifier = Modifier
-            .width(168.dp)
-            .height(116.dp)
+            .width(140.dp)
+            .height(84.dp)
             .staggeredReveal(index)
             .graphicsLayer {
                 scaleX = scale
@@ -227,27 +209,27 @@ fun LibraryVinylCard(
         }
         Column(
             verticalArrangement = Arrangement.SpaceBetween,
-            modifier = Modifier.fillMaxSize().padding(14.dp),
+            modifier = Modifier.fillMaxSize().padding(12.dp),
         ) {
             Box(
                 contentAlignment = Alignment.Center,
-                modifier = Modifier.size(40.dp).clip(CircleShape).background(cs.onPrimaryContainer.copy(alpha = 0.14f)),
+                modifier = Modifier.size(30.dp).clip(CircleShape).background(cs.onPrimaryContainer.copy(alpha = 0.14f)),
             ) {
                 Icon(
                     painter = painterResource(collection.iconRes),
                     contentDescription = null,
                     tint = cs.onPrimaryContainer,
-                    modifier = Modifier.size(22.dp),
+                    modifier = Modifier.size(18.dp),
                 )
             }
             Text(
                 text = collection.title,
-                style = MaterialTheme.typography.titleMedium,
+                style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.Bold,
                 color = cs.onPrimaryContainer,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.fillMaxWidth(0.62f),
+                modifier = Modifier.fillMaxWidth(0.7f),
             )
         }
     }
