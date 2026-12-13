@@ -136,23 +136,15 @@ fun LibraryCollectionsRow(
     val appleMusic = LocalInterfaceAppleMusic.current
     val wavlinLayout = com.wavlin.music.ui.style.LocalWavlinLayout.current
     Column(modifier = modifier.fillMaxWidth()) {
-        Text(
-            text = stringResource(R.string.library_collections_title),
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Bold,
-            modifier = Modifier.padding(
-                start = if (wavlinLayout) com.wavlin.music.ui.style.WavlinSpace.Gutter else 20.dp,
-                end = 16.dp,
-                top = 6.dp,
-                bottom = 6.dp,
-            ),
-        )
         LazyRow(
-            contentPadding = PaddingValues(horizontal = if (wavlinLayout) com.wavlin.music.ui.style.WavlinSpace.Gutter else 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            contentPadding = PaddingValues(
+                horizontal = if (wavlinLayout) com.wavlin.music.ui.style.WavlinSpace.Gutter else 16.dp,
+                vertical = 4.dp,
+            ),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             itemsIndexed(collections, key = { _, item -> item.key }) { index, collection ->
-                LibraryVinylCard(
+                LibraryPinnedCard(
                     collection = collection,
                     index = index,
                     onClick = { onClick(collection) },
