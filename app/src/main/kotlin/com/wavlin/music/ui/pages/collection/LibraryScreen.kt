@@ -5,6 +5,9 @@
 
 package com.wavlin.music.ui.pages.collection
 
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.wavlin.music.ui.state.LibraryMixViewModel
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -32,11 +35,24 @@ fun LibraryScreen() {
         LibraryCategory(LibraryFilter.PODCASTS, R.drawable.mic, stringResource(R.string.filter_podcasts)),
     )
 
+    val mixViewModel: LibraryMixViewModel = hiltViewModel()
+    val albums by mixViewModel.albums.collectAsStateWithLifecycle()
+    val artists by mixViewModel.artists.collectAsStateWithLifecycle()
+    val songs by mixViewModel.songs.collectAsStateWithLifecycle()
+    val playlists by mixViewModel.playlists.collectAsStateWithLifecycle()
+    val counts = mapOf(
+        LibraryFilter.ALBUMS to albums.size,
+        LibraryFilter.ARTISTS to artists.size,
+        LibraryFilter.SONGS to songs.size,
+        LibraryFilter.PLAYLISTS to playlists.size,
+    )
+
     val filterContent = @Composable {
         if (filterType == LibraryFilter.LIBRARY) {
             LibraryCategoryGrid(
                 categories = categories,
                 onSelect = { filterType = it },
+                counts = counts,
             )
         } else {
             LibrarySectionHeader(

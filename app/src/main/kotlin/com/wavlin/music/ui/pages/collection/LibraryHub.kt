@@ -5,6 +5,7 @@
 
 package com.wavlin.music.ui.pages.collection
 
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -63,44 +64,15 @@ data class LibraryCollection(
     val colorSlot: Int,
 )
 
-/** Three-by-two grid of tappable tiles that replaces the old category list / chip row on the library root. */
+/** Two-column cards for the library sections; each shows its item count when known. */
 @Composable
 fun LibraryCategoryGrid(
     categories: List<LibraryCategory>,
     onSelect: (LibraryFilter) -> Unit,
     modifier: Modifier = Modifier,
+    counts: Map<LibraryFilter, Int> = emptyMap(),
 ) {
-    val appleMusic = LocalInterfaceAppleMusic.current
-    val wavlinLayout = com.wavlin.music.ui.style.LocalWavlinLayout.current
-    if (wavlinLayout && hasBentoLayout(categories)) {
-        LibraryBento(categories = categories, onSelect = onSelect, appleMusic = appleMusic, modifier = modifier)
-        return
-    }
-    Column(
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = if (wavlinLayout) com.wavlin.music.ui.style.WavlinSpace.Gutter else 16.dp, vertical = 8.dp),
-    ) {
-        categories.chunked(CATEGORY_COLUMNS).forEach { rowItems ->
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                rowItems.forEach { category ->
-                    LibraryCategoryTile(
-                        category = category,
-                        appleMusic = appleMusic,
-                        onClick = { onSelect(category.filter) },
-                        modifier = Modifier.weight(1f),
-                    )
-                }
-                repeat(CATEGORY_COLUMNS - rowItems.size) {
-                    Spacer(Modifier.weight(1f))
-                }
-            }
-        }
-    }
+    LibraryHubGrid(categories = categories, counts = counts, onSelect = onSelect, modifier = modifier)
 }
 
 @Composable
@@ -179,20 +151,12 @@ fun LibraryCollectionsRow(
             contentPadding = PaddingValues(horizontal = if (wavlinLayout) com.wavlin.music.ui.style.WavlinSpace.Gutter else 16.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            items(collections, key = { it.key }) { collection ->
-                if (wavlinLayout) {
-                    LibrarySleeveCard(
-                        collection = collection,
-                        appleMusic = appleMusic,
-                        onClick = { onClick(collection) },
-                    )
-                } else {
-                    LibraryCollectionCard(
-                        collection = collection,
-                        appleMusic = appleMusic,
-                        onClick = { onClick(collection) },
-                    )
-                }
+            itemsIndexed(collections, key = { _, item -> item.key }) { index, collection ->
+                LibraryVinylCard(
+                    collection = collection,
+                    index = index,
+                    onClick = { onClick(collection) },
+                )
             }
         }
         Spacer(Modifier.height(8.dp))
