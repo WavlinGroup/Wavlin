@@ -519,7 +519,13 @@ fun GridItem(
     title = {
         Text(
             text = title,
-            style = if (com.wavlin.music.ui.style.LocalWavlinLayout.current) MaterialTheme.typography.titleSmall else MaterialTheme.typography.bodyLarge,
+            style = if (fillMaxWidth) {
+                MaterialTheme.typography.labelLarge
+            } else if (com.wavlin.music.ui.style.LocalWavlinLayout.current) {
+                MaterialTheme.typography.titleSmall
+            } else {
+                MaterialTheme.typography.bodyLarge
+            },
             fontWeight = FontWeight.Bold,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -530,7 +536,7 @@ fun GridItem(
     subtitle = {
         Text(
             text = subtitle,
-            style = MaterialTheme.typography.bodyMedium,
+            style = if (fillMaxWidth) MaterialTheme.typography.bodySmall else MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.secondary,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,

@@ -92,7 +92,7 @@ fun LibrarySpotifyScreen(
         SpotifyAuthState.CONNECTED -> {
             if (selectedTab == 0) {
                 LazyVerticalGrid(
-                    columns = GridCells.Adaptive(minSize = GridThumbnailHeight + 24.dp),
+                    columns = GridCells.Adaptive(minSize = libraryGridMinSize(com.wavlin.music.core.config.GridItemSize.BIG)),
                     contentPadding = contentPadding,
                     modifier = Modifier.fillMaxSize(),
                 ) {

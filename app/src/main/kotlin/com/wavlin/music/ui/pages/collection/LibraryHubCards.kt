@@ -5,6 +5,8 @@
 
 package com.wavlin.music.ui.pages.collection
 
+import androidx.compose.ui.unit.Dp
+import com.wavlin.music.core.config.GridItemSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -133,7 +135,13 @@ private fun LibraryHubChip(
     }
 }
 
-/** A pinned collection: a small tinted icon tile beside the name, flat and quiet so the library below stays the focus. */
+/** Smallest cell width of the library grids: three covers per row on a phone, four when the small size is chosen. */
+internal fun libraryGridMinSize(size: GridItemSize): Dp = if (size == GridItemSize.BIG) 104.dp else 84.dp
+
+/**
+ * A collection as a square tile, the same shape as the covers in the grid below. Each collection gets its own accent
+ * from the theme, a faint oversized icon as texture, and its name in the corner.
+ */
 @Composable
 fun LibraryPinnedCard(
     collection: LibraryCollection,
@@ -141,49 +149,58 @@ fun LibraryPinnedCard(
     onClick: () -> Unit,
 ) {
     val cs = MaterialTheme.colorScheme
+    val (accent, container, onContainer) =
+        when (collection.colorSlot % 4) {
+            0 -> Triple(cs.primary, cs.primaryContainer, cs.onPrimaryContainer)
+            1 -> Triple(cs.tertiary, cs.tertiaryContainer, cs.onTertiaryContainer)
+            2 -> Triple(cs.secondary, cs.secondaryContainer, cs.onSecondaryContainer)
+            else -> Triple(cs.error, cs.errorContainer, cs.onErrorContainer)
+        }
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val reduce = LocalReduceGlass.current
     val scale by animateFloatAsState(
-        targetValue = if (pressed && !reduce) 0.96f else 1f,
+        targetValue = if (pressed && !reduce) 0.95f else 1f,
         animationSpec = spring(dampingRatio = 0.6f, stiffness = 500f),
         label = "libraryPinnedPress",
     )
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    val shape = RoundedCornerShape(24.dp)
+    Box(
         modifier = Modifier
-            .width(156.dp)
-            .height(60.dp)
+            .size(104.dp)
             .staggeredReveal(index)
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
             }
-            .clip(RoundedCornerShape(20.dp))
-            .background(cs.surfaceContainerHigh)
-            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
-            .padding(horizontal = 10.dp),
+            .clip(shape)
+            .background(Brush.linearGradient(listOf(container, accent.copy(alpha = 0.42f))))
+            .clickable(interactionSource = interaction, indication = null, onClick = onClick),
     ) {
-        Box(
-            contentAlignment = Alignment.Center,
-            modifier = Modifier.size(40.dp).clip(RoundedCornerShape(14.dp)).background(cs.primary.copy(alpha = 0.16f)),
+        Icon(
+            painter = painterResource(collection.iconRes),
+            contentDescription = null,
+            tint = onContainer.copy(alpha = 0.12f),
+            modifier = Modifier.align(Alignment.TopEnd).offset(x = 18.dp, y = (-14).dp).size(84.dp),
+        )
+        Column(
+            verticalArrangement = Arrangement.SpaceBetween,
+            modifier = Modifier.fillMaxSize().padding(12.dp),
         ) {
             Icon(
                 painter = painterResource(collection.iconRes),
                 contentDescription = null,
-                tint = cs.primary,
-                modifier = Modifier.size(22.dp),
+                tint = onContainer,
+                modifier = Modifier.size(26.dp),
+            )
+            Text(
+                text = collection.title,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+                color = onContainer,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
         }
-        Text(
-            text = collection.title,
-            style = MaterialTheme.typography.titleSmall,
-            fontWeight = FontWeight.SemiBold,
-            color = cs.onSurface,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
-        )
     }
 }
