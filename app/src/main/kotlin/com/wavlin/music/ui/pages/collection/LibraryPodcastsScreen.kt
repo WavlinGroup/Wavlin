@@ -5,6 +5,7 @@
 
 package com.wavlin.music.ui.pages.collection
 
+import com.wavlin.music.ui.kit.pageWash
 import android.content.Intent
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -196,6 +197,7 @@ fun LibraryPodcastsScreen(
             PodcastFilter.EPISODES -> {
                 LazyColumn(
                     state = lazyListState,
+                    modifier = Modifier.pageWash(lazyListState),
                     contentPadding = LocalPlayerAwareWindowInsets.current.asPaddingValues(),
                 ) {
                     item(key = "filter", contentType = CONTENT_TYPE_HEADER) {
@@ -258,6 +260,7 @@ fun LibraryPodcastsScreen(
             PodcastFilter.CHANNELS -> {
                 LazyColumn(
                     state = lazyListState,
+                    modifier = Modifier.pageWash(lazyListState),
                     contentPadding = LocalPlayerAwareWindowInsets.current.asPaddingValues(),
                 ) {
                     item(key = "filter", contentType = CONTENT_TYPE_HEADER) {
@@ -326,6 +329,7 @@ fun LibraryPodcastsScreen(
             PodcastFilter.DOWNLOADED -> {
                 LazyColumn(
                     state = lazyListState,
+                    modifier = Modifier.pageWash(lazyListState),
                     contentPadding = LocalPlayerAwareWindowInsets.current.asPaddingValues(),
                 ) {
                     item(key = "filter", contentType = CONTENT_TYPE_HEADER) {

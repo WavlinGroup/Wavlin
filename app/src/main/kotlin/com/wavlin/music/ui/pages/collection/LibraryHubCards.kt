@@ -149,13 +149,13 @@ fun LibraryPinnedCard(
     onClick: () -> Unit,
 ) {
     val cs = MaterialTheme.colorScheme
-    val (accent, container, onContainer) =
-        when (collection.colorSlot % 4) {
-            0 -> Triple(cs.primary, cs.primaryContainer, cs.onPrimaryContainer)
-            1 -> Triple(cs.tertiary, cs.tertiaryContainer, cs.onTertiaryContainer)
-            2 -> Triple(cs.secondary, cs.secondaryContainer, cs.onSecondaryContainer)
-            else -> Triple(cs.error, cs.errorContainer, cs.onErrorContainer)
+    val accent =
+        when (collection.colorSlot % 3) {
+            0 -> cs.primary
+            1 -> cs.tertiary
+            else -> cs.secondary
         }
+    val onContainer = cs.onSurface
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val reduce = LocalReduceGlass.current
@@ -174,13 +174,13 @@ fun LibraryPinnedCard(
                 scaleY = scale
             }
             .clip(shape)
-            .background(Brush.linearGradient(listOf(container, accent.copy(alpha = 0.42f))))
+            .background(Brush.linearGradient(listOf(accent.copy(alpha = 0.3f), cs.surfaceContainerHigh)))
             .clickable(interactionSource = interaction, indication = null, onClick = onClick),
     ) {
         Icon(
             painter = painterResource(collection.iconRes),
             contentDescription = null,
-            tint = onContainer.copy(alpha = 0.12f),
+            tint = accent.copy(alpha = 0.14f),
             modifier = Modifier.align(Alignment.TopEnd).offset(x = 18.dp, y = (-14).dp).size(84.dp),
         )
         Column(
@@ -190,7 +190,7 @@ fun LibraryPinnedCard(
             Icon(
                 painter = painterResource(collection.iconRes),
                 contentDescription = null,
-                tint = onContainer,
+                tint = accent,
                 modifier = Modifier.size(26.dp),
             )
             Text(

@@ -5,6 +5,7 @@
 
 package com.wavlin.music.ui.pages.collection
 
+import com.wavlin.music.ui.kit.pageWash
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -241,6 +242,7 @@ fun LibraryAlbumsScreen(
             LibraryViewType.LIST -> {
                 LazyColumn(
                     state = lazyListState,
+                    modifier = Modifier.pageWash(lazyListState),
                     contentPadding = LocalPlayerAwareWindowInsets.current.asPaddingValues(),
                 ) {
                     item(
@@ -293,6 +295,7 @@ fun LibraryAlbumsScreen(
             LibraryViewType.GRID -> {
                 LazyVerticalGrid(
                     state = lazyGridState,
+                    modifier = Modifier.pageWash(lazyGridState),
                     columns =
                         GridCells.Adaptive(
                             minSize = libraryGridMinSize(gridItemSize),

@@ -5,6 +5,7 @@
 
 package com.wavlin.music.ui.pages.collection
 
+import com.wavlin.music.ui.kit.pageWash
 import android.net.Uri
 import android.provider.OpenableColumns
 import android.widget.Toast
@@ -393,6 +394,7 @@ fun LibrarySongsScreen(
     ) {
         LazyColumn(
             state = lazyListState,
+            modifier = Modifier.pageWash(lazyListState),
             contentPadding = LocalPlayerAwareWindowInsets.current.asPaddingValues(),
         ) {
             item(

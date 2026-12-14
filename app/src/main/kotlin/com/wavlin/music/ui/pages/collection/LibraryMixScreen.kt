@@ -5,6 +5,7 @@
 
 package com.wavlin.music.ui.pages.collection
 
+import com.wavlin.music.ui.kit.pageWash
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -473,6 +474,7 @@ fun LibraryMixScreen(
             LibraryViewType.LIST -> {
                 LazyColumn(
                     state = lazyListState,
+                    modifier = Modifier.pageWash(lazyListState),
                     contentPadding = LocalPlayerAwareWindowInsets.current.asPaddingValues(),
                 ) {
                     item(
@@ -717,6 +719,7 @@ fun LibraryMixScreen(
             LibraryViewType.GRID -> {
                 LazyVerticalGrid(
                     state = lazyGridState,
+                    modifier = Modifier.pageWash(lazyGridState),
                     columns =
                         GridCells.Adaptive(
                             minSize = libraryGridMinSize(gridItemSize),
