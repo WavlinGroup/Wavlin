@@ -1116,7 +1116,7 @@ class MainActivity : ComponentActivity() {
                                 exit = fadeOut(animationSpec = tween(durationMillis = 200)),
                             ) {
                                 // On Home and over the moving backdrop the bar has no surface of its own; a scrim fades in as the page scrolls under it.
-                                val blendTopBar = wavlinAll && currentRoute == Screens.Home.route
+                                val blendTopBar = wavlinAll && (currentRoute == Screens.Home.route || currentRoute == Screens.Library.route)
                                 val blendScrimColor = if (pureBlack) Color.Black else MaterialTheme.colorScheme.background
                                 Box(
                                     modifier =

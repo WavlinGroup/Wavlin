@@ -5,6 +5,7 @@
 
 package com.wavlin.music.ui.pages.collection
 
+import androidx.compose.foundation.layout.Column
 import com.wavlin.music.ui.kit.pageWash
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
@@ -481,7 +482,13 @@ fun LibraryMixScreen(
                         key = "filter",
                         contentType = CONTENT_TYPE_HEADER,
                     ) {
-                        filterContent()
+                        Column {
+                            LibraryActionPills(
+                                onCreatePlaylist = { showCreatePlaylistDialog = true },
+                                onImportSpotify = { showSpotifyImport = true },
+                            )
+                            filterContent()
+                        }
                     }
 
                     if (collections.isNotEmpty()) {
@@ -731,7 +738,13 @@ fun LibraryMixScreen(
                         span = { GridItemSpan(maxLineSpan) },
                         contentType = CONTENT_TYPE_HEADER,
                     ) {
-                        filterContent()
+                        Column {
+                            LibraryActionPills(
+                                onCreatePlaylist = { showCreatePlaylistDialog = true },
+                                onImportSpotify = { showSpotifyImport = true },
+                            )
+                            filterContent()
+                        }
                     }
 
                     if (collections.isNotEmpty()) {
@@ -905,28 +918,6 @@ fun LibraryMixScreen(
                     }
                 }
             }
-        }
-
-        // Always visible + button (no scroll hiding)
-        GlassOverlay {
-        SpotifyImportButton(onClick = { showSpotifyImport = true })
-        GlassIconButton(
-            onClick = { showCreatePlaylistDialog = true },
-            size = 56.dp,
-            contentDescription = stringResource(R.string.create_playlist),
-            modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .windowInsetsPadding(
-                    LocalPlayerAwareWindowInsets.current
-                        .only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)
-                )
-                .padding(16.dp)
-        ) {
-            Icon(
-                painter = painterResource(R.drawable.add),
-                contentDescription = null,
-            )
-        }
         }
 
         Indicator(

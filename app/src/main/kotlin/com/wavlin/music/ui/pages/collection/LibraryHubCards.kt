@@ -204,3 +204,77 @@ fun LibraryPinnedCard(
         }
     }
 }
+
+/** Home-style pill buttons for the two things you add to a library, in place of the floating buttons that covered the covers. */
+@Composable
+fun LibraryActionPills(
+    onCreatePlaylist: () -> Unit,
+    onImportSpotify: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        modifier = modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+    ) {
+        LibraryActionPill(
+            iconRes = com.wavlin.music.R.drawable.add,
+            label = androidx.compose.ui.res.stringResource(com.wavlin.music.R.string.create_playlist),
+            onClick = onCreatePlaylist,
+            modifier = Modifier.weight(1f),
+        )
+        LibraryActionPill(
+            iconRes = com.wavlin.music.R.drawable.ic_spotify_logo,
+            label = androidx.compose.ui.res.stringResource(com.wavlin.music.R.string.library_import_spotify),
+            onClick = onImportSpotify,
+            modifier = Modifier.weight(1f),
+        )
+    }
+}
+
+@Composable
+private fun LibraryActionPill(
+    iconRes: Int,
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val cs = MaterialTheme.colorScheme
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val reduce = LocalReduceGlass.current
+    val scale by animateFloatAsState(
+        targetValue = if (pressed && !reduce) 0.96f else 1f,
+        animationSpec = spring(dampingRatio = 0.6f, stiffness = 500f),
+        label = "libraryPillPress",
+    )
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center,
+        modifier = modifier
+            .height(52.dp)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
+            .clip(CircleShape)
+            .background(cs.surfaceContainerHigh.copy(alpha = 0.9f))
+            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
+            .padding(horizontal = 12.dp),
+    ) {
+        Icon(
+            painter = painterResource(iconRes),
+            contentDescription = null,
+            tint = cs.onSurface,
+            modifier = Modifier.size(20.dp),
+        )
+        Spacer(Modifier.width(8.dp))
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.SemiBold,
+            color = cs.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}

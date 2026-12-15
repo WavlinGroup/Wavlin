@@ -1348,4 +1348,5 @@
     <string name="about_android">Android</string>
     <string name="about_device">Device</string>
     <string name="about_copied">Copied to clipboard</string>
+    <string name="library_import_spotify">Spotify import</string>
 </resources>
