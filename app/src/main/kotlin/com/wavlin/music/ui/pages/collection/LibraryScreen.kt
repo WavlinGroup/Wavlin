@@ -40,19 +40,20 @@ fun LibraryScreen() {
     val artists by mixViewModel.artists.collectAsStateWithLifecycle()
     val songs by mixViewModel.songs.collectAsStateWithLifecycle()
     val playlists by mixViewModel.playlists.collectAsStateWithLifecycle()
-    val counts = mapOf(
-        LibraryFilter.ALBUMS to albums.size,
-        LibraryFilter.ARTISTS to artists.size,
-        LibraryFilter.SONGS to songs.size,
-        LibraryFilter.PLAYLISTS to playlists.size,
+    val stats = listOf(
+        LibraryStat(LibraryFilter.SONGS, categories[2].label, categories[2].iconRes, songs.size, songs.firstOrNull()?.thumbnailUrl),
+        LibraryStat(LibraryFilter.PLAYLISTS, categories[0].label, categories[0].iconRes, playlists.size, playlists.firstOrNull()?.thumbnailUrl),
+        LibraryStat(LibraryFilter.ALBUMS, categories[3].label, categories[3].iconRes, albums.size, albums.firstOrNull()?.thumbnailUrl),
+        LibraryStat(LibraryFilter.ARTISTS, categories[4].label, categories[4].iconRes, artists.size, artists.firstOrNull()?.thumbnailUrl),
+        LibraryStat(LibraryFilter.PODCASTS, categories[5].label, categories[5].iconRes, null, null),
+        LibraryStat(LibraryFilter.SPOTIFY, categories[1].label, categories[1].iconRes, null, null),
     )
 
     val filterContent = @Composable {
         if (filterType == LibraryFilter.LIBRARY) {
-            LibraryCategoryGrid(
-                categories = categories,
+            LibraryStatsGrid(
+                stats = stats,
                 onSelect = { filterType = it },
-                counts = counts,
             )
         } else {
             LibrarySectionHeader(

@@ -483,11 +483,11 @@ fun LibraryMixScreen(
                         contentType = CONTENT_TYPE_HEADER,
                     ) {
                         Column {
-                            LibraryActionPills(
-                                onCreatePlaylist = { showCreatePlaylistDialog = true },
-                                onImportSpotify = { showSpotifyImport = true },
-                            )
-                            filterContent()
+                            if (!isSearchActive) {
+                                LibrarySearchPill(onClick = { isSearchActive = true })
+                                LibraryImportBanner(onClick = { showSpotifyImport = true })
+                                filterContent()
+                            }
                         }
                     }
 
@@ -499,6 +499,7 @@ fun LibraryMixScreen(
                             LibraryCollectionsRow(
                                 collections = collections,
                                 onClick = { navController.navigate(it.route) },
+                                onCreatePlaylist = { showCreatePlaylistDialog = true },
                             )
                         }
                     }
@@ -739,11 +740,11 @@ fun LibraryMixScreen(
                         contentType = CONTENT_TYPE_HEADER,
                     ) {
                         Column {
-                            LibraryActionPills(
-                                onCreatePlaylist = { showCreatePlaylistDialog = true },
-                                onImportSpotify = { showSpotifyImport = true },
-                            )
-                            filterContent()
+                            if (!isSearchActive) {
+                                LibrarySearchPill(onClick = { isSearchActive = true })
+                                LibraryImportBanner(onClick = { showSpotifyImport = true })
+                                filterContent()
+                            }
                         }
                     }
 
@@ -756,6 +757,7 @@ fun LibraryMixScreen(
                             LibraryCollectionsRow(
                                 collections = collections,
                                 onClick = { navController.navigate(it.route) },
+                                onCreatePlaylist = { showCreatePlaylistDialog = true },
                             )
                         }
                     }

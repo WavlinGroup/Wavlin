@@ -132,26 +132,43 @@ fun LibraryCollectionsRow(
     collections: List<LibraryCollection>,
     onClick: (LibraryCollection) -> Unit,
     modifier: Modifier = Modifier,
+    onCreatePlaylist: (() -> Unit)? = null,
 ) {
-    val appleMusic = LocalInterfaceAppleMusic.current
+    val cs = MaterialTheme.colorScheme
     val wavlinLayout = com.wavlin.music.ui.style.LocalWavlinLayout.current
     Column(modifier = modifier.fillMaxWidth()) {
         LazyRow(
             contentPadding = PaddingValues(
                 horizontal = if (wavlinLayout) com.wavlin.music.ui.style.WavlinSpace.Gutter else 16.dp,
-                vertical = 4.dp,
+                vertical = 6.dp,
             ),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            if (onCreatePlaylist != null) {
+                item(key = "create_playlist") {
+                    LibraryCollectionTile(
+                        title = stringResource(R.string.create_playlist),
+                        iconRes = R.drawable.add,
+                        accent = cs.primary,
+                        index = 0,
+                        onClick = onCreatePlaylist,
+                    )
+                }
+            }
             itemsIndexed(collections, key = { _, item -> item.key }) { index, collection ->
-                LibraryPinnedCard(
-                    collection = collection,
-                    index = index,
+                LibraryCollectionTile(
+                    title = collection.title,
+                    iconRes = collection.iconRes,
+                    accent = when (collection.colorSlot % 3) {
+                        0 -> cs.primary
+                        1 -> cs.tertiary
+                        else -> cs.secondary
+                    },
+                    index = index + 1,
                     onClick = { onClick(collection) },
                 )
             }
         }
-        Spacer(Modifier.height(2.dp))
     }
 }
 
