@@ -1350,5 +1350,5 @@
     <string name="about_copied">Copied to clipboard</string>
     <string name="library_import_spotify">Spotify import</string>
     <string name="library_search_hint">Search your library</string>
-    <string name="library_import_banner">Import your music here!</string>
+    <string name="library_import_banner">Import your Spotify music here!</string>
 </resources>

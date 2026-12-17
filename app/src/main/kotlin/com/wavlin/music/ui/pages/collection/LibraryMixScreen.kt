@@ -62,6 +62,7 @@ import com.wavlin.music.LocalPlayerAwareWindowInsets
 import com.wavlin.music.LocalPlayerConnection
 import com.wavlin.music.R
 import com.wavlin.music.core.config.AlbumViewTypeKey
+import com.wavlin.music.core.config.LibraryMixViewTypeKey
 import com.wavlin.music.core.config.CONTENT_TYPE_HEADER
 import com.wavlin.music.core.config.CONTENT_TYPE_PLAYLIST
 import com.wavlin.music.core.config.GridItemSize
@@ -131,7 +132,7 @@ fun LibraryMixScreen(
     val mediaMetadata by playerConnection.mediaMetadata.collectAsStateWithLifecycle()
     val queueTitle by playerConnection.queueTitle.collectAsStateWithLifecycle()
 
-    var viewType by rememberEnumPreference(AlbumViewTypeKey, LibraryViewType.GRID)
+    var viewType by rememberEnumPreference(LibraryMixViewTypeKey, LibraryViewType.LIST)
     val (sortType, onSortTypeChange) =
         rememberEnumPreference(
             MixSortTypeKey,

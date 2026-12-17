@@ -101,87 +101,66 @@ fun LibrarySearchPill(
     }
 }
 
-/** A strip of icons drifting past above "Import your music here!". Tapping opens the Spotify import; the cross hides it. */
+/** A strip of icons drifting past above "Import your Spotify music here!". Tapping it opens the Spotify import. */
 @Composable
 fun LibraryImportBanner(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    var dismissed by rememberSaveable { mutableStateOf(false) }
-    AnimatedVisibility(
-        visible = !dismissed,
-        exit = shrinkVertically(tween(260)) + fadeOut(tween(200)),
+    val cs = MaterialTheme.colorScheme
+    val phase = rememberLoopPhase(durationMs = 16000, fallback = 0f)
+    val icons = listOf(
+        R.drawable.ic_spotify_logo,
+        R.drawable.music_note,
+        R.drawable.playlist_play,
+        R.drawable.album,
+        R.drawable.artist,
+        R.drawable.mic,
+    )
+    val tints = listOf(Color(0xFF1DB954), cs.primary, cs.tertiary, cs.secondary, cs.primary, cs.tertiary)
+    val tile = 52.dp
+    val gap = 14.dp
+    Column(
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 6.dp)
+            .clip(RoundedCornerShape(20.dp))
+            .background(cs.surfaceContainerLow)
+            .clickable(onClick = onClick)
+            .padding(vertical = 16.dp),
     ) {
-        val cs = MaterialTheme.colorScheme
-        val phase = rememberLoopPhase(durationMs = 16000, fallback = 0f)
-        val icons = listOf(
-            R.drawable.ic_spotify_logo,
-            R.drawable.music_note,
-            R.drawable.playlist_play,
-            R.drawable.album,
-            R.drawable.artist,
-            R.drawable.mic,
-        )
-        val tints = listOf(Color(0xFF1DB954), cs.primary, cs.tertiary, cs.secondary, cs.primary, cs.tertiary)
-        val tile = 52.dp
-        val gap = 14.dp
-        Box(
-            modifier = modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 6.dp)
-                .clip(RoundedCornerShape(20.dp))
-                .background(cs.surfaceContainerLow)
-                .clickable(onClick = onClick),
-        ) {
-            Column(
-                verticalArrangement = Arrangement.spacedBy(14.dp),
-                modifier = Modifier.padding(vertical = 16.dp),
+        Box(Modifier.fillMaxWidth().height(tile).clipToBounds()) {
+            val cycle = (tile + gap) * icons.size
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(gap),
+                modifier = Modifier
+                    .wrapContentWidth(align = Alignment.Start, unbounded = true)
+                    .graphicsLayer { translationX = -phase.value * cycle.toPx() },
             ) {
-                Box(Modifier.fillMaxWidth().height(tile).clipToBounds()) {
-                    val cycle = (tile + gap) * icons.size
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(gap),
-                        modifier = Modifier
-                            .wrapContentWidth(align = Alignment.Start, unbounded = true)
-                            .graphicsLayer { translationX = -phase.value * cycle.toPx() },
-                    ) {
-                        repeat(3) {
-                            icons.forEachIndexed { i, res ->
-                                Box(
-                                    contentAlignment = Alignment.Center,
-                                    modifier = Modifier.size(tile).clip(RoundedCornerShape(16.dp)).background(tints[i]),
-                                ) {
-                                    Icon(
-                                        painter = painterResource(res),
-                                        contentDescription = null,
-                                        tint = Color.White,
-                                        modifier = Modifier.size(28.dp),
-                                    )
-                                }
-                            }
+                repeat(3) {
+                    icons.forEachIndexed { i, res ->
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier.size(tile).clip(RoundedCornerShape(16.dp)).background(tints[i]),
+                        ) {
+                            Icon(
+                                painter = painterResource(res),
+                                contentDescription = null,
+                                tint = Color.White,
+                                modifier = Modifier.size(28.dp),
+                            )
                         }
                     }
                 }
-                Text(
-                    text = stringResource(R.string.library_import_banner),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(horizontal = 18.dp),
-                )
             }
-            Icon(
-                painter = painterResource(R.drawable.close),
-                contentDescription = null,
-                tint = cs.onSurfaceVariant,
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(8.dp)
-                    .size(28.dp)
-                    .clip(CircleShape)
-                    .clickable { dismissed = true }
-                    .padding(5.dp),
-            )
         }
+        Text(
+            text = stringResource(R.string.library_import_banner),
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.padding(horizontal = 18.dp),
+        )
     }
 }
 
